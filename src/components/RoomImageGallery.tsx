@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { onImageError } from '../utils/images';
-import { createPortal } from 'react-dom';
+import { MediaLightbox } from './ui/MediaLightbox';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { useSwipe } from '../utils/useSwipe';
 
 export function isVideoUrl(url: string | undefined): boolean {
@@ -139,7 +138,6 @@ export function RoomImageGallery({ imagenes, roomNombre, className, disableLight
   const goNext = () => setActiveIndex(prev => (prev === displayImages.length - 1 ? 0 : prev + 1));
   const goPrev = () => setActiveIndex(prev => (prev === 0 ? displayImages.length - 1 : prev - 1));
   const swipe = useSwipe(goNext, goPrev);
-  const lightboxSwipe = useSwipe(goNext, goPrev);
 
   const selectIndex = (idx: number, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -236,108 +234,15 @@ export function RoomImageGallery({ imagenes, roomNombre, className, disableLight
         )}
       </div>
 
-      {/* FULL-RESOLUTION LIGHTBOX CAROUSEL */}
-      {typeof document !== 'undefined' && createPortal(
-        <AnimatePresence>
-          {isLightboxOpen && (
-            <div 
-              className="fixed inset-0 bg-neutral-950/95 z-critical flex flex-col justify-between p-4 md:p-6 backdrop-blur-xl select-none"
-              style={{ paddingTop: 'calc(1rem + var(--safe-top))', paddingBottom: 'calc(1rem + var(--safe-bottom))' }}
-              onClick={() => setIsLightboxOpen(false)}
-            >
-              {/* Top Bar of Lightbox */}
-              <div 
-                className="flex justify-between items-center text-white" 
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div>
-                  <h5 className="font-semibold text-base font-display">{roomNombre}</h5>
-                  <p className="text-xs text-neutral-400">Galería de Fotos ({activeIndex + 1} de {displayImages.length})</p>
-                </div>
-                <button 
-                  onClick={() => setIsLightboxOpen(false)}
-                  className="p-2.5 hover:bg-white/10 text-neutral-300 hover:text-white rounded-full transition-all cursor-pointer border border-white/5 bg-white/5 shadow-xl"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-
-              {/* Main Stage Image */}
-              <div 
-                className="relative flex-1 flex items-center justify-center max-h-[85vh] my-2 w-full touch-pan-y"
-                {...lightboxSwipe.handlers}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeIndex}
-                    className="max-w-full max-h-full aspect-video md:aspect-[16/9] w-full max-w-6xl flex items-center justify-center p-1 rounded-2xl overflow-hidden bg-black shadow-xl border border-white/10"
-                    initial={{ opacity: 0, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.96 }}
-                    transition={{ duration: 0.22, ease: "easeOut" }}
-                  >
-                    {getMediaEmbed(displayImages[activeIndex], "max-w-full max-h-full object-contain rounded-xl")}
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* Huge Navigation Arrows on stage */}
-                {displayImages.length > 1 && (
-                  <>
-                    <button
-                      onClick={handlePrev}
-                      className="absolute left-2 md:left-6 w-12 h-12 bg-neutral-900/85 hover:bg-neutral-800 text-white rounded-full flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer z-30 border border-white/10"
-                      title="Anterior"
-                    >
-                      <ChevronLeft className="w-6 h-6" />
-                    </button>
-                    <button
-                      onClick={handleNext}
-                      className="absolute right-2 md:right-6 w-12 h-12 bg-neutral-900/85 hover:bg-neutral-800 text-white rounded-full flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer z-30 border border-white/10"
-                      title="Siguiente"
-                    >
-                      <ChevronRight className="w-6 h-6" />
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {/* Bottom thumbnail selector of Lightbox */}
-              <div 
-                className="hidden sm:flex w-full max-w-2xl mx-auto items-center gap-2.5 overflow-x-auto bg-neutral-900/60 p-4 rounded-2xl border border-white/10 backdrop-blur-md"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {displayImages.map((img, idx) => {
-                  const isItemVideo = isVideoUrl(img);
-                  return (
-                    <button
-                      key={idx}
-                      onClick={(e) => selectIndex(idx, e)}
-                      className={`relative shrink-0 w-16 md:w-20 h-11 md:h-14 rounded-xl overflow-hidden border transition-all duration-300 cursor-pointer ${
-                        activeIndex === idx 
-                          ? 'border-teal-500 scale-105 ring-4 ring-teal-500/20 shadow-xl' 
-                          : 'border-white/10 opacity-40 hover:opacity-100 hover:border-white/40'
-                      }`}
-                    >
-                      {isItemVideo ? (
-                        <div className="w-full h-full bg-neutral-950 flex flex-col items-center justify-center text-white relative">
-                          <div className="absolute top-0.5 right-0.5 bg-danger-600 rounded-lg px-1 py-0.2 scale-75 z-10">
-                            <span className="text-micro uppercase font-bold tracking-wider text-white">Video</span>
-                          </div>
-                          <span className="text-sm">🎥</span>
-                        </div>
-                      ) : (
-                        <img src={img} alt={`Thumb ${idx + 1}`} className="w-full h-full object-cover" referrerPolicy="no-referrer" onError={onImageError} />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
+      <MediaLightbox
+        open={isLightboxOpen}
+        onClose={() => setIsLightboxOpen(false)}
+        items={displayImages}
+        index={activeIndex}
+        onIndexChange={setActiveIndex}
+        title={roomNombre}
+        eyebrow="Galería de la habitación"
+      />
     </>
   );
 }
