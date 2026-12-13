@@ -1,15 +1,46 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import nodemailer from 'nodemailer';
 
-// -----------------------------------------------------------------------------
-// Validaciones del envío. Son las mismas reglas que emailGuard.ts (servidor Express),
-// copiadas aquí a propósito para que esta función no dependa de importar módulos
-// vecinos al desplegarse en Vercel. Si cambias una regla, cámbiala en ambos sitios.
-//
-// El endpoint debe aceptar llamadas sin sesión (bienvenida al registrarse, aviso de
-// cambio de contraseña), así que no se exige login; se limita su uso: un único
-// destinatario válido por llamada, tamaños acotados y un tope de envíos por IP.
-// -----------------------------------------------------------------------------
+import { timingSafeEqual } from 'node:crypto';
+
+// Las funciones Edge autentican sus propios flujos con secretos distintos.
+// Ninguno de ellos permite adjuntos ni reemplaza al token de Vault del SRI.
+async function trusted(flow: unknown, header: unknown) {
+  const key = flow === 'notice' ? process.env.ROOMIA_NOTICE_TOKEN :
+    flow === 'payment' ? process.env.ROOMIA_PAYMENT_TOKEN : undefined;
+  if (typeof header !== 'string' || (flow !== 'payment' && flow !== 'notice')) return false;
+  if (!key) {
+    if (!/^[a-f0-9]{64}$/.test(header)) return false;
+    const response = await fetch(MAIL_DB + '/rest/v1/rpc/roomia_check_mail_token', {
+      method:'POST', redirect:'error', headers:{apikey:DEFAULT_ANON_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({flow,candidate:header})
+    });
+    return response.ok && (await response.json())===true;
+  }
+  if (key.length < 32) return false;
+  const value = Buffer.from(header);
+  return value.length === Buffer.byteLength(key) && timingSafeEqual(value, Buffer.from(key));
+}
+
+async function userMail(req: VercelRequest) {
+  const {flow,target} = req.body || {};
+  const authorization = req.headers.authorization;
+  if (!authorization?.startsWith('Bearer ') || !['welcome','booking','password'].includes(flow)
+      || typeof target !== 'string' || !target || target.length > 128
+      || Object.keys(req.body).some(k => !['flow','target'].includes(k))) return null;
+  const response = await fetch(MAIL_DB+'/rest/v1/rpc/roomia_mail_request',{
+    method:'POST', redirect:'error', headers:{authorization, apikey: DEFAULT_ANON_KEY,
+      'Content-Type':'application/json'}, body:JSON.stringify({flow,target})
+  });
+  if (!response.ok) return null;
+  const row = await response.json();
+  if (!row || row.limited) return row;
+  if (flow==='booking') return {to:row.to,subject:'Roomia PMS · Estado de tu reserva',
+    text:'Reserva '+row.state+' del '+row.arrival+' al '+row.departure+'. Total USD '+Number(row.total).toFixed(2)+'. Consulta los detalles en Mis reservas.'};
+  return flow==='welcome'
+    ? {to:row.to,subject:'Bienvenida a Roomia PMS',text:'Tu cuenta está lista. Ingresa en https://www.roomiapms.site para gestionar tus reservas.'}
+    : {to:row.to,subject:'Roomia PMS · Seguridad de tu cuenta',text:'Se solicitó un cambio de contraseña. Si no lo reconoces, recupera el acceso desde Roomia PMS.'};
+}
 const EMAIL_REGEX = /^[^\s@<>,;:"'()\[\]\\]+@[^\s@<>,;:"'()\[\]\\]+\.[^\s@<>,;:"'()\[\]\\]{2,}$/;
 const MAX_SUBJECT_LENGTH = 250;
 const MAX_TEXT_LENGTH = 20_000;
@@ -163,7 +194,8 @@ const SUPABASE_ANON_KEYS = [DEFAULT_ANON_KEY, clean(process.env.VITE_SUPABASE_AN
  * El token de las facturas vive en el proyecto de Roomia: se valida primero ahí. (En Vercel,
  * VITE_SUPABASE_URL apunta a otro proyecto; la app del navegador usa supabase-env.js.)
  */
-const SUPABASE_URLS = ['https://fyreapnukipdvcebvokj.supabase.co', SUPABASE_URL];
+const MAIL_DB = 'https://fyreapnukipdvcebvokj.supabase.co';
+const SUPABASE_URLS = [MAIL_DB];
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // CORS Headers for WebViews, APKs, and cross-origin clients
@@ -184,7 +216,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const forwardedFor = req.headers['x-forwarded-for'];
+    const forwardedFor = process.env.VERCEL ? req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] : undefined;
     const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor || '')
       .split(',')[0]
       .trim() || req.socket?.remoteAddress || 'unknown';
@@ -196,22 +228,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    const validated = validateEmailRequest(req.body);
-    if (validated.ok === false) {
-      return res.status(400).json({ error: validated.error });
-    }
-    const { to, subject, html, text } = validated;
-
-    // Adjuntos (factura electrónica): solo desde la función del servidor sri
     const attached = validateAttachments(req.body?.attachments);
-    if (attached.ok === false) {
-      return res.status(400).json({ error: attached.error });
-    }
+    if (attached.ok === false) return res.status(400).json({ error: attached.error });
     const attachments = attached.attachments;
-    if (attachments.length && !(await isSriEmailToken(req.headers['x-roomia-token'], SUPABASE_URLS, SUPABASE_ANON_KEYS))) {
-      return res.status(403).json({ error: 'No se permiten archivos adjuntos en este envío.' });
-    }
-
+    const internal = attachments.length
+      ? await isSriEmailToken(req.headers['x-roomia-token'], SUPABASE_URLS, SUPABASE_ANON_KEYS)
+      : await trusted(req.body?.flow, req.headers['x-roomia-mail']);
+    if (attachments.length && !internal) return res.status(403).json({error:'Solo SRI puede adjuntar comprobantes.'});
+    const payload = internal ? req.body : await userMail(req);
+    if (!payload) return res.status(403).json({error:'Envío no autorizado.'});
+    if (payload.limited) return res.status(429).json({error:'Límite de envíos alcanzado.'});
+    const validated = validateEmailRequest(payload);
+    if (validated.ok === false) return res.status(400).json({error:validated.error});
+    const {to,subject,html,text} = validated;
     const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
     const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
     const smtpUser = process.env.SMTP_USER || '';
@@ -219,13 +248,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const smtpFrom = process.env.SMTP_FROM || `Roomia PMS <${smtpUser || 'noreply@roomia.com'}>`;
 
     // Graceful notice if SMTP credentials are missing in Vercel environment variables
-    if (!smtpUser || !smtpPass) {
-      console.warn('[SMTP WARNING VERCEL] SMTP_USER or SMTP_PASS environment variables are missing on Vercel.');
-      return res.status(200).json({
-        success: true,
-        simulated: true,
-        message: 'El correo no se envió: el envío de correos no está disponible por ahora.'
-      });
+    if (!smtpUser || !smtpPass || ![465,587].includes(smtpPort)) {
+      return res.status(503).json({success:false,error:'SMTP no disponible.'});
     }
 
     const transporter = nodemailer.createTransport({
@@ -236,9 +260,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         user: smtpUser,
         pass: smtpPass
       },
-      tls: {
-        rejectUnauthorized: false
-      }
+      requireTLS: smtpPort === 587,
+      tls: {rejectUnauthorized:true, minVersion:'TLSv1.2', servername:smtpHost}
     });
 
     const mailOptions = {
@@ -258,7 +281,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log(`[SMTP MAIL SENT VERCEL] Dispatched to ${to} | ID: ${info.messageId}`);
+    if (!info.accepted?.length) return res.status(502).json({success:false});
 
     return res.status(200).json({
       success: true,
@@ -267,7 +290,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
   } catch (error: any) {
-    console.error('[SMTP VERCEL ERROR]', error);
+    console.error('[SMTP VERCEL ERROR]',error?.code || 'DELIVERY_FAILURE');
     return res.status(500).json({
       success: false,
       error: 'No pudimos enviar el correo. Inténtalo de nuevo más tarde.'

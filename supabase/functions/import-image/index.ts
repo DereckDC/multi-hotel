@@ -130,7 +130,7 @@ async function downloadImage(rawUrl: string): Promise<Uint8Array> {
 }
 
 /** Copia una imagen (enlace o data:image) al bucket y devuelve su dirección pública */
-async function storeImage(source: string, folder: string): Promise<string> {
+async function storeImage(source: string, folder: string, client: typeof admin): Promise<string> {
   if (isOwnStorageUrl(source, SUPABASE_URL)) return source;
   const bytes = source.startsWith("data:") ? decodeDataUrl(source) : await downloadImage(source);
   if (!bytes) throw new ImportError("La imagen no es válida.");
@@ -139,17 +139,17 @@ async function storeImage(source: string, folder: string): Promise<string> {
   if (!type) throw new ImportError("El enlace no es una imagen JPG, PNG o WebP.");
 
   const path = `${folder}/${crypto.randomUUID()}.${extensionFor(type)}`;
-  const { error } = await admin.storage.from(BUCKET).upload(path, bytes, {
+  const { error } = await client.storage.from(BUCKET).upload(path, bytes, {
     contentType: type,
     cacheControl: "31536000",
     upsert: false,
   });
   if (error) throw new ImportError(`No se pudo guardar la imagen: ${error.message}`);
-  return admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  return client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 /** Mueve al bucket las imágenes externas o en base64 de hoteles y habitaciones */
-async function migrateAll() {
+async function migrateAll(client: typeof admin) {
   const summary = { movidas: 0, yaPropias: 0, fallidas: [] as Array<{ registro: string; origen: string; error: string }> };
   const move = async (value: string | null, folder: string, registro: string): Promise<string | null> => {
     if (!value || typeof value !== "string") return value;
@@ -157,7 +157,7 @@ async function migrateAll() {
     if (!/^https?:\/\//i.test(value) && !value.startsWith("data:image")) return value;
     if (isVideoLink(value)) return value; // los videos se quedan como enlace
     try {
-      const url = await storeImage(value.replace(/^http:\/\//i, "https://"), folder);
+      const url = await storeImage(value.replace(/^http:\/\//i, "https://"), folder, client);
       summary.movidas++;
       return url;
     } catch (e) {
@@ -166,7 +166,7 @@ async function migrateAll() {
     }
   };
 
-  const { data: hotels } = await admin.from("hotels").select("id, nombre, imagenes, portada, logo");
+  const { data: hotels } = await client.from("hotels").select("id, nombre, imagenes, portada, logo");
   for (const h of hotels ?? []) {
     const folder = `hotels/${String(h.id).replace(/[^A-Za-z0-9_-]/g, "")}`;
     const imagenes: string[] = [];
@@ -174,15 +174,15 @@ async function migrateAll() {
     const portada = await move(h.portada, folder, `${h.nombre} (portada)`);
     const logo = await move(h.logo, folder, `${h.nombre} (logo)`);
     const changed = JSON.stringify(imagenes) !== JSON.stringify(h.imagenes ?? []) || portada !== h.portada || logo !== h.logo;
-    if (changed) await admin.from("hotels").update({ imagenes, portada, logo }).eq("id", h.id);
+    if (changed) await client.from("hotels").update({ imagenes, portada, logo }).eq("id", h.id);
   }
 
-  const { data: rooms } = await admin.from("rooms").select("id, nombre, imagenes");
+  const { data: rooms } = await client.from("rooms").select("id, nombre, imagenes");
   for (const r of rooms ?? []) {
     const folder = `rooms/${String(r.id).replace(/[^A-Za-z0-9_-]/g, "")}`;
     const imagenes: string[] = [];
     for (const img of (r.imagenes ?? []) as string[]) imagenes.push((await move(img, folder, r.nombre)) as string);
-    if (JSON.stringify(imagenes) !== JSON.stringify(r.imagenes ?? [])) await admin.from("rooms").update({ imagenes }).eq("id", r.id);
+    if (JSON.stringify(imagenes) !== JSON.stringify(r.imagenes ?? [])) await client.from("rooms").update({ imagenes }).eq("id", r.id);
   }
   return summary;
 }
@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: auth, error: authError } = await admin.auth.getUser(token);
   if (authError || !auth?.user) return json(401, { error: "Sesión no válida" });
-  const { data: caller } = await admin.from("users").select("rol").eq("id", auth.user.id).maybeSingle();
+  const { data: caller } = await admin.from("users").select("rol").eq("estado","activo").eq("id", auth.user.id).maybeSingle();
   const role = caller?.rol ?? "cliente";
   if (!STAFF_ROLES.includes(role)) return json(403, { error: "Solo el personal puede subir imágenes" });
 
@@ -206,9 +206,14 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Aplicar la misma RLS que en la subida directa incluso si cambia la asignación.
+    const scoped = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: "Bearer " + token } },
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
     if (body.action === "migrate") {
       if (role !== "super_admin") return json(403, { error: "Solo el superadministrador puede migrar imágenes" });
-      return json(200, await migrateAll());
+      return json(200, await migrateAll(scoped));
     }
 
     const folder = validateFolder(body.folder);
@@ -217,7 +222,7 @@ Deno.serve(async (req) => {
     if (!source) return json(400, { error: "Falta la dirección de la imagen" });
     if (source.startsWith("data:")) return json(400, { error: "Las imágenes del dispositivo se suben directamente" });
     if (isVideoLink(source)) return json(200, { url: source });
-    return json(200, { url: await storeImage(source, folder) });
+    return json(200, { url: await storeImage(source, folder, scoped) });
   } catch (e) {
     if (e instanceof ImportError) return json(422, { error: e.message });
     console.error("import-image:", (e as Error)?.message || e);

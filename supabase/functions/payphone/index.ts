@@ -22,7 +22,7 @@ import {
   type PaymentKind,
   checkConfirmation,
   makeClientTransactionId,
-  minimumReservationTotal,
+
   paymentAmounts,
   readPaymentInfo,
   sumsUp,
@@ -88,7 +88,7 @@ type Reservation = {
   estado: string;
   total: number;
   impuestos: number;
-  noches: number;
+  authorized_cents: number | null;
   notes: string | null;
   fechaentrada: string;
   fechasalida: string;
@@ -97,10 +97,10 @@ type Reservation = {
 async function loadReservation(id: string): Promise<Reservation | null> {
   const { data } = await admin
     .from("reservations")
-    .select("id, hotelid, roomid, guestid, estado, total, impuestos, noches, notes, fechaentrada, fechasalida")
+    .select("id, hotelid, roomid, guestid, estado, total, impuestos, authorized_cents, notes, fechaentrada, fechasalida")
     .eq("id", id)
     .maybeSingle();
-  return data ? { ...data, total: Number(data.total), impuestos: Number(data.impuestos), noches: Number(data.noches) } : null;
+  return data ? { ...data, total: Number(data.total), impuestos: Number(data.impuestos) } : null;
 }
 
 const forPayment = (r: Reservation) => ({
@@ -128,25 +128,9 @@ async function prepare(req: Request, body: Record<string, unknown>): Promise<Res
   if ("error" in amounts) return json(409, { error: amounts.error });
   if (!sumsUp(amounts)) return json(500, { error: "No se pudo calcular el monto del pago." });
 
-  // El total lo calculó el navegador al reservar: se comprueba contra la tarifa de la habitación
-  const [{ data: room }, { data: variations }, { data: hotel }] = await Promise.all([
-    admin.from("rooms").select("precio").eq("id", r.roomid).maybeSingle(),
-    admin.from("room_price_variations").select("precio").eq("room_id", r.roomid),
-    admin.from("hotels").select("tipoestablecimiento, contacto").eq("id", r.hotelid).maybeSingle(),
-  ]);
-  if (!room) return json(409, { error: "La habitación de esta reserva ya no existe." });
-  const isRental = ["casa", "departamento"].includes(String(hotel?.tipoestablecimiento ?? "")) &&
-    (hotel?.contacto as Record<string, unknown> | null)?.finalidad === "alquiler";
-  const minimum = minimumReservationTotal({
-    roomPrice: Number(room.precio),
-    variationPrices: (variations ?? []).map((v: { precio: number }) => Number(v.precio)),
-    noches: r.noches,
-    isRental,
-  });
-  if (toCents(r.total) < toCents(minimum)) {
-    return json(409, { error: "El total de la reserva no coincide con la tarifa de la habitación. Comunícate con el establecimiento." });
+  if (!r.authorized_cents || toCents(r.total) !== Number(r.authorized_cents)) {
+    return json(409, {error: "La tarifa necesita revisión del establecimiento."});
   }
-
   const clientTransactionId = makeClientTransactionId(r.id, crypto.randomUUID());
   const { data: payment, error } = await admin
     .from("payments")
@@ -262,6 +246,10 @@ async function box(body: Record<string, unknown>): Promise<Response> {
   ]);
   const { data: room } = r ? await admin.from("rooms").select("nombre").eq("id", r.roomid).maybeSingle() : { data: null };
   const forPlan = isPlanKind(p.kind);
+  if (!forPlan && p.status==="creado" && (!r?.authorized_cents ||
+      Number(p.details?.authorized_cents)!==Number(r.authorized_cents))) {
+    return json(409,{error:"La tarifa necesita revisión del establecimiento."});
+  }
   const summary = {
     kind: p.kind,
     kindLabel: forPlan ? planLabel(p.kind, p.details) : (KIND_LABEL[p.kind] ?? "Pago"),
@@ -378,11 +366,11 @@ async function sendPaymentEmails(paymentId: string) {
         : undefined,
     });
 
-    const send = (to: string, subject: string, email: BrandEmail) =>
+    const send = async (to: string, subject: string, email: BrandEmail) =>
       fetch(SEND_EMAIL_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to, subject, html: renderBrandEmail(email), text: renderBrandText(email) }),
+        redirect: "error", headers: { "Content-Type": "application/json", "x-roomia-mail": Deno.env.get("ROOMIA_PAYMENT_TOKEN") || (await admin.rpc("roomia_mail_token",{flow:"payment"})).data || "" },
+        body: JSON.stringify({ flow:"payment", to, subject, html: renderBrandEmail(email), text: renderBrandText(email) }),
       }).catch(() => null);
 
     const jobs: Promise<unknown>[] = [];
@@ -444,9 +432,9 @@ async function sendPlanEmail(paymentId: string) {
     };
     await fetch(SEND_EMAIL_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      redirect: "error", headers: { "Content-Type": "application/json", "x-roomia-mail": Deno.env.get("ROOMIA_PAYMENT_TOKEN") || (await admin.rpc("roomia_mail_token",{flow:"payment"})).data || "" },
       body: JSON.stringify({
-        to: host.email,
+        flow:"payment", to: host.email,
         subject: emailSubject("Comprobante de pago", undefined, "Roomia PMS"),
         html: renderBrandEmail(email),
         text: renderBrandText(email),
@@ -485,12 +473,13 @@ async function confirm(body: Record<string, unknown>): Promise<Response> {
   if (p.status === "cancelado" || p.status === "error") return result(p.status, { detail: p.status_detail });
 
   // Se reserva el pago para que dos confirmaciones a la vez no lo apliquen dos veces
-  const { data: claimed } = await admin
+  const { data: claimed, error: claimError } = await admin
     .from("payments")
     .update({ status: "procesando" })
     .eq("id", p.id)
     .in("status", ["creado", "expirado"])
     .select("id");
+  if (claimError) return json(409, {error:"Orden modificada o en proceso."});
   if (!claimed?.length) return result("procesando");
 
   const setStatus = (status: string, detail: string | null, extra: Record<string, unknown> = {}) =>
@@ -502,7 +491,7 @@ async function confirm(body: Record<string, unknown>): Promise<Response> {
   const expected = forPlan
     ? { amount: p.amount_cents }
     : r ? paymentAmounts(forPayment(r), p.kind as PaymentKind) : { error: "sin reserva" };
-  if ((!forPlan && !r) || "error" in expected || expected.amount !== p.amount_cents) {
+  if ((!forPlan && (!r || Number(r.authorized_cents)!==toCents(r.total))) || "error" in expected || expected.amount !== p.amount_cents) {
     const detail = "La reserva cambió o fue cancelada antes de confirmar el pago. Payphone revierte el cobro automáticamente.";
     await setStatus("cancelado", detail);
     return result("cancelado", { detail });
@@ -522,7 +511,7 @@ async function confirm(body: Record<string, unknown>): Promise<Response> {
     });
     pp = await res.json().catch(() => ({}));
     if (!res.ok) {
-      console.error("payphone confirm http", res.status, JSON.stringify(pp).slice(0, 300));
+      console.error("payphone confirm http", res.status);
       await admin.from("payments").update({ status: "creado" }).eq("id", p.id);
       return json(502, { error: "Payphone no respondió la confirmación. Vuelve a intentarlo en unos segundos." });
     }
@@ -533,12 +522,13 @@ async function confirm(body: Record<string, unknown>): Promise<Response> {
   }
 
   const verdict = checkConfirmation(
-    { clientTransactionId, amountCents: p.amount_cents },
+    { clientTransactionId, amountCents: p.amount_cents, transactionId:payphoneId },
     {
       statusCode: Number(pp.statusCode),
       transactionStatus: pp.transactionStatus as string | undefined,
       clientTransactionId: pp.clientTransactionId as string | undefined,
-      amount: Number(pp.amount),
+      amount: Number(pp.amount), currency: pp.currency as string | undefined,
+      transactionId: pp.transactionId === undefined ? undefined : String(pp.transactionId),
     },
   );
 

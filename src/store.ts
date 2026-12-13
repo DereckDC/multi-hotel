@@ -4,7 +4,6 @@
  */
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { getSocket } from './services/socket';
 import { sortMessagesChronologically } from './utils/chatUtils';
 import { Hotel, Room, User, Reservation, RoomStatus, ReservationStatus, UserRole, ChatMessage, PaymentTransaction, Review, RoomPriceVariation, IcalFeed, ExternalBlock } from './types';
 import {
@@ -13,7 +12,6 @@ import {
   syncRoomToSupabase,
   syncUserToSupabase,
   syncReservationToSupabase,
-  syncLogToSupabase,
   deleteRowFromSupabase,
   mapHotelFromDb,
   mapHotelToDb,
@@ -46,15 +44,17 @@ import { notify } from './utils/notify';
 import { friendlyError } from './utils/errors';
 import { procesarFacturaDeReserva } from './utils/sriApi';
 import { ownedHotelIds, resolveActiveHotel } from './utils/properties';
-import { emailSubject, renderBrandEmail, renderBrandText, type BrandEmail } from '../supabase/functions/_shared/brandEmail.ts';
-
-const money = (n: number | undefined) => `$${Number(n || 0).toFixed(2)} USD`;
-
-/** Contacto del establecimiento para el pie de los correos (solo lo que exista) */
-const hotelContactLine = (hotel?: Hotel) => {
-  const parts = [hotel?.contacto?.telefono, hotel?.contacto?.email].filter(Boolean);
-  return parts.length ? `${hotel?.nombre || 'El establecimiento'}: ${parts.join(' · ')}` : undefined;
-};
+async function requestEmail(flow: 'welcome'|'booking'|'password', target: string) {
+  try {
+    const {data:{session}} = await supabase.auth.getSession();
+    if (!session) return;
+    const response = await fetch(getApiBaseUrl()+'/api/send-email', {
+      method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+session.access_token},
+      body:JSON.stringify({flow,target})
+    });
+    if (!response.ok) console.warn('Correo no enviado', response.status);
+  } catch { console.warn('Servicio de correo no disponible'); }
+}
 
 // Safe standard local storage storage key constants
 const STORAGE_PREFIX = 'aura_hotel_pms_';
@@ -64,18 +64,7 @@ export function getApiBaseUrl(): string {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
     const origin = window.location.origin;
     // Mobile Capacitor / WebView environment: el origen interno (https://localhost) no sirve el API, se usa producción
-    if (isNativeApp()) {
-      try {
-        const saved = localStorage.getItem('roomia_api_origin');
-        if (saved && saved !== origin && /^https?:\/\//.test(saved) && !/\/\/localhost(:|\/|$)/.test(saved) && !/^https:\/\/roomiapms\.site\/?$/.test(saved)) return saved;
-      } catch (e) {}
-      return PRODUCTION_ORIGIN;
-    }
-    // Web environments (Vercel, Localhost, Cloud Run, Custom Domains)
-    try {
-      localStorage.setItem('roomia_api_origin', origin);
-    } catch (e) {}
-    return origin;
+    return isNativeApp() ? PRODUCTION_ORIGIN : origin;
   }
   return '';
 }
@@ -301,13 +290,14 @@ export function saveToLocalStorage<T>(key: string, value: T): void {
   }
 }
 
-/** Del propietario solo se guarda en el catálogo lo público (nombre y teléfono). Correo y cédula van aparte. */
+/** El catálogo solo conserva el nombre público del propietario. */
 const publicOwner = (p: Hotel['propietario']): Hotel['propietario'] =>
-  p ? { nombre: p.nombre || '', telefono: p.telefono || '' } : p;
+  p ? { nombre: p.nombre || '', telefono: '' } : p;
 
 export const sanitizeHotels = (list: Hotel[]): Hotel[] => {
   return (list || []).map(h => ({
     ...h,
+    contacto: { ...h.contacto, propietario: publicOwner(h.propietario) },
     propietario: publicOwner(h.propietario),
     serviciosDetallados: h.serviciosDetallados || []
   }));
@@ -324,25 +314,25 @@ export interface HotelOwnerPrivate {
 export function useHotelStore() {
   const [hotels, setHotels] = useState<Hotel[]>(() => sanitizeHotels(loadFromLocalStorage(KEYS.HOTELS, [])));
   const [rooms, setRooms] = useState<Room[]>(() => loadFromLocalStorage(KEYS.ROOMS, []));
-  const [users, setUsers] = useState<User[]>(() => loadFromLocalStorage(KEYS.USERS, []));
-  const [reservations, setReservations] = useState<Reservation[]>(() => loadFromLocalStorage(KEYS.RESERVATIONS, []));
-  const [currentUserId, setCurrentUserId] = useState<string>(() => loadFromLocalStorage(KEYS.CURRENT_USER_ID, ''));
+  const [users, setUsers] = useState<User[]>([]);
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string>('');
   const [isInitialSyncing, setIsInitialSyncing] = useState<boolean>(true);
-  const [logs, setLogs] = useState<ActivityLog[]>(() => loadFromLocalStorage(KEYS.LOGS, []));
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadFromLocalStorage('messages', []));
-  const [transactions, setTransactions] = useState<PaymentTransaction[]>(() => loadFromLocalStorage('transactions', []));
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [reviews, setReviews] = useState<Review[]>(() => loadFromLocalStorage('reviews', []));
   const [roomPriceVariations, setRoomPriceVariations] = useState<RoomPriceVariation[]>(() => loadFromLocalStorage('roomPriceVariations', []));
 
   // Sync to local storage
   useEffect(() => { saveToLocalStorage(KEYS.HOTELS, hotels); }, [hotels]);
   useEffect(() => { saveToLocalStorage(KEYS.ROOMS, rooms); }, [rooms]);
-  useEffect(() => { saveToLocalStorage(KEYS.USERS, users); }, [users]);
-  useEffect(() => { saveToLocalStorage(KEYS.RESERVATIONS, reservations); }, [reservations]);
-  useEffect(() => { saveToLocalStorage(KEYS.CURRENT_USER_ID, currentUserId); }, [currentUserId]);
-  useEffect(() => { saveToLocalStorage(KEYS.LOGS, logs); }, [logs]);
-  useEffect(() => { saveToLocalStorage('messages', messages); }, [messages]);
-  useEffect(() => { saveToLocalStorage('transactions', transactions); }, [transactions]);
+  useEffect(() => {
+    for (const key of [KEYS.USERS,KEYS.CURRENT_USER_ID,KEYS.RESERVATIONS,KEYS.LOGS,'messages','transactions']) {
+      try { localStorage.removeItem(key); setCookie(key,'',-1); } catch { /* almacenamiento desactivado */ }
+    }
+    // App.tsx sincroniza la identidad con Supabase Auth.
+  }, []);
   useEffect(() => { saveToLocalStorage('reviews', reviews); }, [reviews]);
   useEffect(() => { saveToLocalStorage('roomPriceVariations', roomPriceVariations); }, [roomPriceVariations]);
 
@@ -429,6 +419,9 @@ export function useHotelStore() {
 
   // Synchronize with Supabase database on mount and listen to changes
   useEffect(() => {
+    let disposed = false;
+    setReservations([]); setTransactions([]); setLogs([]); setMessages([]); setHotelOwners({});
+    setUsers(prev => prev.filter(u => u.id === currentUserId));
     const fetchSupabaseData = async () => {
       // Prioritize public catalog fetch to minimize LCP & Critical Path Latency
       const catalogPromise = Promise.allSettled([
@@ -459,20 +452,6 @@ export function useHotelStore() {
         setIsInitialSyncing(false);
       });
 
-      // Concurrently check session without blocking the critical catalog render
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        if (session?.user) {
-          setCurrentUserId(session.user.id);
-        } else {
-          const savedId = loadFromLocalStorage(KEYS.CURRENT_USER_ID, '');
-          if (savedId) {
-            setCurrentUserId(savedId);
-          }
-        }
-      }).catch(e => {
-        console.warn("Session check exception:", e);
-      });
-
       // Background parallel fetch for admin & operational tables without delaying LCP
       Promise.allSettled([
         supabase.from('users').select('*'),
@@ -481,6 +460,7 @@ export function useHotelStore() {
         supabase.from('messages').select('*'),
         supabase.from('transactions').select('*')
       ]).then(([usersRes, resRes, logsRes, msgRes, txRes]) => {
+        if (disposed) return;
         if (usersRes.status === 'fulfilled' && usersRes.value.data) {
           const mappedUsers = usersRes.value.data.map(mapUserFromDb).filter(Boolean) as User[];
           setUsers(mappedUsers);
@@ -518,48 +498,11 @@ export function useHotelStore() {
 
     fetchSupabaseData();
 
-    // WebSocket real-time listener for instant bidirectional chat updates without page refresh
-    let socket = getSocket();
-    if (socket) {
-      socket.on('chat:message', (incomingMsg: ChatMessage) => {
-        if (!incomingMsg || !incomingMsg.id) return;
-        setMessages(prev => {
-          if (prev.some(m => m.id === incomingMsg.id)) return prev;
-          return sortMessagesChronologically([...prev, incomingMsg]);
-        });
-      });
-
-      socket.on('chat:read', (payload: { hotelId: string; senderId?: string; senderRole?: UserRole; targetCustomerId?: string; isClientReading?: boolean }) => {
-        if (!payload || !payload.hotelId) return;
-        setMessages(prev => prev.map(m => {
-          if (m.hotelId !== payload.hotelId) return m;
-
-          if (payload.isClientReading || payload.senderRole === 'cliente') {
-            const cId = payload.senderId;
-            if ((m.recipientId === cId || m.customerId === cId) && m.senderRole !== 'cliente') {
-              return { ...m, read: true };
-            }
-          }
-
-          if (payload.targetCustomerId) {
-            if (m.senderId === payload.targetCustomerId && m.senderRole === 'cliente') {
-              return { ...m, read: true };
-            }
-          }
-
-          if (payload.senderId && payload.senderRole && m.senderId === payload.senderId && m.senderRole === payload.senderRole) {
-            return { ...m, read: true };
-          }
-
-          return m;
-        }));
-      });
-    }
-
     // Helper for refreshing messages in real-time as fallback
     const refreshMessagesInStore = async () => {
       try {
         const { data } = await supabase.from('messages').select('*');
+        if (disposed) return;
         if (data) {
           const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
           const mappedMsgs = data.map(mapChatMessageFromDb).filter(Boolean) as ChatMessage[];
@@ -604,22 +547,27 @@ export function useHotelStore() {
       .channel('schema-db-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'hotels' }, async () => {
         const { data } = await supabase.from('hotels').select('*');
+        if (disposed) return;
         if (data) setHotels(sanitizeHotels(data.map(mapHotelFromDb).filter(Boolean) as Hotel[]));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, async () => {
         const { data } = await supabase.from('rooms').select('*');
+        if (disposed) return;
         if (data) setRooms(data.map(mapRoomFromDb).filter(Boolean) as Room[]);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, async () => {
         const { data } = await supabase.from('users').select('*');
+        if (disposed) return;
         if (data) setUsers(data.map(mapUserFromDb).filter(Boolean) as User[]);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, async () => {
         const { data } = await supabase.from('reservations').select('*');
+        if (disposed) return;
         if (data) setReservations(data.map(mapReservationFromDb).filter(Boolean) as Reservation[]);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'logs' }, async () => {
         const { data } = await supabase.from('logs').select('*');
+        if (disposed) return;
         if (data) {
           const cutoff30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
           const filteredLogs = (data as ActivityLog[]).filter(log => log.timestamp >= cutoff30d);
@@ -632,19 +580,23 @@ export function useHotelStore() {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, async () => {
         const { data } = await supabase.from('transactions').select('*');
+        if (disposed) return;
         if (data) setTransactions(data.map(mapPaymentTransactionFromDb).filter(Boolean) as PaymentTransaction[]);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews' }, async () => {
         const { data } = await supabase.from('reviews').select('*');
+        if (disposed) return;
         if (data) setReviews(data.map(mapReviewFromDb).filter(Boolean) as Review[]);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_price_variations' }, async () => {
         const { data } = await supabase.from('room_price_variations').select('*');
+        if (disposed) return;
         if (data) setRoomPriceVariations(data.map(mapRoomPriceVariationFromDb).filter(Boolean) as RoomPriceVariation[]);
       })
       .subscribe();
 
     return () => {
+      disposed = true;
       clearInterval(msgInterval);
       if (bc) bc.close();
       supabase.removeChannel(channel);
@@ -671,7 +623,7 @@ export function useHotelStore() {
   }, [baseActiveUser, hotels, activeHotelId]);
 
   // --- DATOS PRIVADOS DEL PROPIETARIO ---
-  // Correo y cédula del propietario están en hotel_owners, que solo pueden leer superadmin y
+  // Teléfono, correo y cédula del propietario están en hotel_owners, que solo pueden leer superadmin y
   // admin de hotel. Se combinan con el catálogo en memoria y nunca se guardan en localStorage.
   const [hotelOwners, setHotelOwners] = useState<Record<string, HotelOwnerPrivate>>({});
   const canSeeOwners = activeUser?.rol === 'super_admin' || activeUser?.rol === 'hotel_admin';
@@ -805,21 +757,9 @@ export function useHotelStore() {
   }, [reservations, busyRanges, isStaffSession]);
 
   const addLog = async (user: string, role: string, action: string, detalles: string) => {
-    const newLog: ActivityLog = {
-      id: `log-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      user,
-      role,
-      action,
-      detalles
-    };
-    setLogs(prev => [newLog, ...prev].slice(0, 50)); // Limit to last 50 logs
-
-    try {
-      await syncLogToSupabase(newLog);
-    } catch (supabaseErr) {
-      console.warn("Silent Supabase log sync error:", supabaseErr);
-    }
+    // Solo mostrar eventos confirmados por el servidor.
+    const {data} = await supabase.from('logs').select('*').order('created_at',{ascending:false}).limit(50);
+    if (data) setLogs(data);
   };
 
   // Switch active session on login
@@ -888,7 +828,7 @@ export function useHotelStore() {
   const saveHotel = async (hotel: Hotel) => {
     const previousHotel = hotels.find(h => h.id === hotel.id);
     // En el catálogo solo queda lo público del propietario; correo y cédula, en hotelOwners
-    const publicHotel: Hotel = { ...hotel, propietario: publicOwner(hotel.propietario) };
+    const publicHotel = sanitizeHotels([hotel])[0];
     setHotels(prev => {
       const exists = prev.some(h => h.id === hotel.id);
       if (exists) {
@@ -1191,7 +1131,7 @@ export function useHotelStore() {
       throw new Error(friendlyError(result.error, 'registro'));
     }
     
-    console.log("Successfully synced registered user to Supabase:", user.email);
+
 
     // 2. Only if DB write succeeds, update local state
     setUsers(prev => {
@@ -1201,61 +1141,7 @@ export function useHotelStore() {
       return [...prev, user];
     });
 
-    // Dispatch beautiful welcome email using real SMTP API endpoint
-    const welcomeSubject = user.debeCambiarPassword
-      ? emailSubject('Bienvenido/a a Roomia PMS', 'Cambia tu contraseña')
-      : emailSubject('Bienvenido/a a Roomia PMS', 'Tu cuenta está lista');
-
-    const welcome: BrandEmail = {
-      preheader: 'Tu cuenta de Roomia PMS está lista.',
-      eyebrow: 'Bienvenida',
-      title: '¡Tu cuenta está lista!',
-      greeting: `Hola, ${user.nombre} ${user.apellido}`,
-      paragraphs: [
-        'Te damos la bienvenida a **Roomia PMS**. Desde tu cuenta puedes reservar, pagar en línea, ver tus reservas y descargar tus comprobantes.'
-      ],
-      sections: [{
-        title: 'Datos de tu cuenta',
-        rows: [
-          ['Nombre', `${user.nombre} ${user.apellido}`],
-          ['Correo de acceso', user.email],
-          ['Teléfono', user.telefono],
-          ['Fecha de registro', user.fechaRegistro]
-        ]
-      }],
-      note: user.debeCambiarPassword
-        ? { text: '**Cambio de contraseña obligatorio:** tu cuenta la creó el personal del establecimiento. La primera vez que ingreses te pediremos crear una contraseña nueva.', tone: 'warning' }
-        : undefined,
-      cta: { label: 'Ingresar a Roomia PMS', url: PRODUCTION_ORIGIN }
-    };
-    const emailBody = renderBrandText(welcome);
-    const emailHtml = renderBrandEmail(welcome);
-
-    try {
-      const emailResponse = await fetch(`${getApiBaseUrl()}/api/send-email`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          to: user.email,
-          subject: welcomeSubject,
-          text: emailBody,
-          html: emailHtml
-        })
-      });
-
-      const contentType = emailResponse.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        const emailData = await emailResponse.json();
-        console.log("[WELCOME EMAIL DISPATCH RESULT]", emailData);
-      } else {
-        const textResult = await emailResponse.text();
-        console.warn("[WELCOME EMAIL NON-JSON RESPONSE]", textResult.substring(0, 150));
-      }
-    } catch (mailErr) {
-      console.error("Failed to dispatch welcoming email through server:", mailErr);
-    }
+    await requestEmail('welcome', user.id);
 
     addLog(
       'Sistema',
@@ -1265,207 +1151,16 @@ export function useHotelStore() {
     );
   };
 
-  // Helper for actual automated SMTP email dispatches via real SMTP backend service
-  const sendReservationEmailNotification = async (
-    resObj: Reservation,
-    hotelObj: Hotel | undefined,
-    roomObj: Room | undefined,
-    guestObj: User | undefined
-  ) => {
-    const recipientEmail = guestObj?.email || activeUser?.email || 'soporte@roomia.com';
-    const recipientName = guestObj ? `${guestObj.nombre} ${guestObj.apellido}` : 'Huésped de Honor';
-    const isConfirmed = resObj.estado === 'confirmada' || resObj.estado === 'ocupada' || resObj.estado === 'finalizada';
-
-    const subject = emailSubject(isConfirmed ? 'Reserva confirmada' : 'Reserva pendiente de pago', resObj.id, hotelObj?.nombre);
-
-    const pagado = resObj.montoPagado ?? 0;
-    const pendiente = resObj.montoPendiente ?? Math.max(0, resObj.total - pagado);
-    const reservationEmail: BrandEmail = {
-      preheader: isConfirmed
-        ? `Tu reserva ${resObj.id} en ${hotelObj?.nombre || 'Roomia'} está confirmada.`
-        : `Tu reserva ${resObj.id} está registrada y pendiente de pago.`,
-      eyebrow: isConfirmed ? 'Reserva confirmada' : 'Reserva registrada',
-      title: hotelObj?.nombre || 'Tu reserva en Roomia',
-      greeting: `Hola, ${recipientName}`,
-      paragraphs: [
-        isConfirmed
-          ? `Tu estadía en **${hotelObj?.nombre || 'el establecimiento'}** está confirmada. Te esperamos en las fechas indicadas.`
-          : `Registramos tu reserva en **${hotelObj?.nombre || 'el establecimiento'}**. Para confirmarla, paga al menos el **20%** en las próximas **24 horas** desde "Mis reservas" (con tarjeta o tu cuenta Payphone) o directamente con el establecimiento.`
-      ],
-      status: {
-        label: 'Estado de la reserva',
-        value: isConfirmed ? (pendiente > 0 ? 'Confirmada · saldo pendiente' : 'Confirmada y pagada') : 'Pendiente de pago',
-        tone: isConfirmed ? 'success' : 'warning',
-        reference: `Código ${resObj.id}`
-      },
-      sections: [
-        {
-          title: 'Detalles de la estadía',
-          rows: [
-            ['Establecimiento', hotelObj?.nombre],
-            ['Dirección', hotelObj?.ubicacion],
-            ['Habitación', roomObj ? `${roomObj.numero ? `${roomObj.numero} · ` : ''}${roomObj.nombre}` : undefined],
-            ['Entrada', `${resObj.fechaEntrada}${hotelObj?.horarios?.checkIn ? ` desde las ${hotelObj.horarios.checkIn}` : ''}`],
-            ['Salida', `${resObj.fechaSalida}${hotelObj?.horarios?.checkOut ? ` hasta las ${hotelObj.horarios.checkOut}` : ''}`],
-            ['Servicios adicionales', resObj.serviciosAdicionales?.length ? resObj.serviciosAdicionales.join(', ') : undefined]
-          ]
-        }
-      ],
-      amounts: {
-        title: 'Resumen de pago',
-        rows: [
-          ['Subtotal', money(resObj.subtotal)],
-          ['Impuestos (IVA)', money(resObj.impuestos)],
-          ...(pagado > 0 ? [['Pagado', money(pagado)] as [string, string]] : [])
-        ],
-        total: pagado > 0 ? ['Saldo pendiente', money(pendiente)] : ['Total', money(resObj.total)]
-      },
-      cta: { label: isConfirmed ? 'Ver mi reserva' : 'Pagar mi reserva', url: `${PRODUCTION_ORIGIN}/?seccion=mis-reservas` },
-      contact: hotelContactLine(hotelObj)
-    };
-    const htmlBody = renderBrandEmail(reservationEmail);
-    const textBody = renderBrandText(reservationEmail);
-
-    try {
-      const apiEndpoint = `${getApiBaseUrl()}/api/send-email`;
-      console.log(`[SMTP EMAIL TRIGGER] Dispatching to endpoint: ${apiEndpoint}`);
-      const r = await fetch(apiEndpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          to: recipientEmail,
-          subject,
-          html: htmlBody,
-          text: textBody
-        })
-      });
-      const cType = r.headers.get("content-type");
-      if (cType && cType.includes("application/json")) {
-        const data = await r.json();
-        console.log("[SMTP EMAIL DISPATCH RESULT]:", data);
-      } else {
-        const textResult = await r.text();
-        console.warn("[SMTP EMAIL NON-JSON RESULT]:", textResult.substring(0, 150));
-      }
-    } catch (apiErr) {
-      console.error("[SMTP EMAIL EXCEPTION]:", apiErr);
+  const sendPendingReservationAdminNotification = async (reservationId: string) => {
+    const {error} = await supabase.functions.invoke('notify-reservation', {body:{reservationId}});
+    if (error && (!error.context || error.context.status >= 500)) {
+      // El registro del servidor descarta los destinatarios ya entregados.
+      setTimeout(() => {
+        void supabase.functions.invoke('notify-reservation', {body:{reservationId}});
+      }, 65_000);
     }
   };
 
-  // Helper to notify hotel administrators about a pending reservation
-  const sendPendingReservationAdminNotification = async (
-    resObj: Reservation,
-    hotelObj: Hotel | undefined,
-    roomObj: Room | undefined,
-    guestObj: User | undefined
-  ) => {
-    // Los destinatarios los calcula el servidor (función notify-reservation), que incluye el
-    // correo privado del propietario. Esta lista (sin el propietario) solo se usa si la función falla.
-    const recipientEmails: string[] = [];
-
-    // Find all users who are hotel administrators for this hotel
-    const admins = users.filter(u => 
-      u.rol === 'hotel_admin' && 
-      (u.hotelId === resObj.hotelId || u.hotelIds?.includes(resObj.hotelId))
-    );
-    admins.forEach(admin => {
-      if (admin.email && !recipientEmails.includes(admin.email)) {
-        recipientEmails.push(admin.email);
-      }
-    });
-
-    // Also include the hotel contact email
-    if (hotelObj?.contacto?.email && !recipientEmails.includes(hotelObj.contacto.email)) {
-      recipientEmails.push(hotelObj.contacto.email);
-    }
-
-    // If still no recipients found, fallback to system support
-    if (recipientEmails.length === 0) {
-      recipientEmails.push('soporte@roomia.com');
-    }
-
-    const guestName = guestObj ? `${guestObj.nombre} ${guestObj.apellido}`.trim() : 'Nuevo cliente';
-
-    const subject = emailSubject('Nueva reserva pendiente de pago', resObj.id, hotelObj?.nombre);
-
-    const adminEmail: BrandEmail = {
-      preheader: `${guestName} reservó del ${resObj.fechaEntrada} al ${resObj.fechaSalida} (${money(resObj.total)}).`,
-      eyebrow: 'Nueva reserva',
-      title: 'Reserva pendiente de pago',
-      greeting: 'Hola, equipo de ' + (hotelObj?.nombre || 'tu establecimiento'),
-      paragraphs: [
-        `**${guestName}** hizo una reserva en **${hotelObj?.nombre || 'tu establecimiento'}**. Está pendiente de pago: el huésped puede pagar en línea desde Roomia o pagarte directamente.`,
-        'Si no se registra al menos el 20% en 24 horas, la reserva se cancela automáticamente y las fechas vuelven a quedar libres.'
-      ],
-      status: { label: 'Estado', value: 'Pendiente de pago', tone: 'warning', reference: `Código ${resObj.id}` },
-      sections: [
-        {
-          title: 'Huésped',
-          rows: [
-            ['Nombre', guestName],
-            ['Correo', guestObj?.email],
-            ['Teléfono', guestObj?.telefono]
-          ]
-        },
-        {
-          title: 'Estadía',
-          rows: [
-            ['Habitación', roomObj ? `${roomObj.numero ? `${roomObj.numero} · ` : ''}${roomObj.nombre}` : undefined],
-            ['Entrada', resObj.fechaEntrada],
-            ['Salida', resObj.fechaSalida],
-            ['Servicios adicionales', resObj.serviciosAdicionales?.length ? resObj.serviciosAdicionales.join(', ') : undefined],
-            ['Notas del huésped', resObj.notas]
-          ]
-        }
-      ],
-      amounts: {
-        title: 'Monto de la reserva',
-        rows: [
-          ['Subtotal', money(resObj.subtotal)],
-          ['Impuestos (IVA)', money(resObj.impuestos)],
-          ['Abono mínimo (20%)', money(Math.round(resObj.total * 20) / 100)]
-        ],
-        total: ['Total', money(resObj.total)]
-      },
-      cta: { label: 'Abrir el panel de reservas', url: PRODUCTION_ORIGIN }
-    };
-    const htmlBody = renderBrandEmail(adminEmail);
-    const textBody = renderBrandText(adminEmail);
-
-    // 1. El servidor envía el aviso (admins, correo del establecimiento y propietario)
-    try {
-      const { data, error } = await supabase.functions.invoke('notify-reservation', {
-        body: { reservationId: resObj.id, subject, html: htmlBody, text: textBody }
-      });
-      if (!error && data && typeof data.sent === 'number') {
-        console.log(`[PENDING NOTIFICATION] Aviso enviado por el servidor a ${data.sent} de ${data.total ?? data.sent} destinatarios.`);
-        return;
-      }
-      console.warn('[PENDING NOTIFICATION] La función de avisos no respondió bien, se usa el envío de respaldo:', error?.message || data);
-    } catch (fnErr) {
-      console.warn('[PENDING NOTIFICATION] Función de avisos no disponible, se usa el envío de respaldo:', fnErr);
-    }
-
-    // 2. Respaldo: admins y correo del establecimiento (sin el propietario, cuyo correo es privado)
-    try {
-      const apiEndpoint = `${getApiBaseUrl()}/api/send-email`;
-      await Promise.all(recipientEmails.map(async (email) => {
-        try {
-          await fetch(apiEndpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ to: email, subject, html: htmlBody, text: textBody })
-          });
-        } catch (singleErr) {
-          console.error(`[PENDING NOTIFICATION SINGLE ERR] Email to ${email} failed:`, singleErr);
-        }
-      }));
-    } catch (apiErr) {
-      console.error("[PENDING NOTIFICATION ADMIN EXCEPTION]:", apiErr);
-    }
-  };
-
-  // --- FLOW RESERVATIONS ---
   const createReservation = async (newRes: Reservation): Promise<boolean> => {
     const resToSave: Reservation = {
       ...newRes,
@@ -1486,7 +1181,7 @@ export function useHotelStore() {
     setRooms(prev => prev.map(r => r.id === resToSave.roomId ? { ...r, estado: 'reservado' } : r));
 
     try {
-      const syncResult = await syncReservationToSupabase(resToSave);
+      const syncResult = await syncReservationToSupabase(resToSave, !previousRes);
 
       if (!syncResult.success) {
         // La base de datos rechazó la reserva (fechas ya tomadas por otra reserva o bloqueadas por
@@ -1507,30 +1202,13 @@ export function useHotelStore() {
         return false;
       }
 
-      const matchedRoom = rooms.find(r => r.id === resToSave.roomId);
-      if (matchedRoom) {
-        await syncRoomToSupabase({ ...matchedRoom, estado: 'reservado' });
-      }
+      if (syncResult.saved) setReservations(prev => prev.map(r => r.id === resToSave.id ? syncResult.saved! : r));
     } catch (err) {
       console.warn("Supabase createReservation sync error:", err);
     }
 
     const parentHotel = hotels.find(h => h.id === newRes.hotelId);
     const room = rooms.find(r => r.id === newRes.roomId);
-    let guestUser = users.find(u => u.id === newRes.guestId);
-    if (!guestUser && newRes.guestId) {
-      // Un huésped recién registrado en recepción todavía no está en la lista en memoria.
-      // Sin esto, su correo de confirmación se enviaba al recepcionista en vez de a él.
-      try {
-        const { data: guestRow } = await supabase.from('users').select('*').eq('id', newRes.guestId).maybeSingle();
-        if (guestRow) {
-          guestUser = mapUserFromDb(guestRow);
-        }
-      } catch (guestErr) {
-        console.warn("No se pudo cargar el huésped de la reserva:", guestErr);
-      }
-    }
-
     addLog(
       `${activeUser.nombre} ${activeUser.apellido}`,
       activeUser.rol,
@@ -1542,12 +1220,12 @@ export function useHotelStore() {
     const oldResVal = reservations.find(r => r.id === newRes.id);
     const wasPendingOrCreatedBrandNew = !oldResVal || oldResVal.estado === 'pendiente';
     if (newRes.estado === 'confirmada' && wasPendingOrCreatedBrandNew) {
-      sendReservationEmailNotification(newRes, parentHotel, room, guestUser);
+      void requestEmail('booking',newRes.id);
     }
 
     // Notificar al administrador del hotel sobre una nueva reserva pendiente
     if (!oldResVal && newRes.estado === 'pendiente') {
-      sendPendingReservationAdminNotification(newRes, parentHotel, room, guestUser);
+      void sendPendingReservationAdminNotification(newRes.id);
     }
 
     return true;
@@ -1716,41 +1394,7 @@ export function useHotelStore() {
       `Se actualizó la contraseña del usuario ${targetUser.nombre} ${targetUser.apellido} (${targetUser.email}).`
     );
 
-    // Send real email notification about password change
-    const passwordSubject = emailSubject('Contraseña cambiada');
-    const passwordEmail: BrandEmail = {
-      preheader: 'Aviso de seguridad de tu cuenta.',
-      eyebrow: 'Seguridad de la cuenta',
-      title: 'Contraseña actualizada',
-      greeting: `Hola, ${targetUser.nombre} ${targetUser.apellido}`,
-      paragraphs: [
-        changedByAdmin
-          ? 'El personal de administración restableció la contraseña de tu cuenta. Por seguridad, nunca enviamos contraseñas por correo.'
-          : 'La contraseña de tu cuenta se cambió desde tu perfil.'
-      ],
-      status: { label: 'Cambio realizado', value: new Date().toLocaleString('es-EC'), tone: 'info' },
-      note: { text: '**¿No fuiste tú?** Comunícate de inmediato con el establecimiento o con soporte para proteger tu cuenta.', tone: 'danger' },
-      cta: { label: 'Ingresar a Roomia PMS', url: PRODUCTION_ORIGIN }
-    };
-
-    try {
-      await fetch(`${getApiBaseUrl()}/api/send-email`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          to: targetUser.email,
-          subject: passwordSubject,
-          text: renderBrandText(passwordEmail),
-          html: renderBrandEmail(passwordEmail)
-        })
-      });
-    } catch (mailErr) {
-      console.error("Failed to dispatcher email notification on password change:", mailErr);
-    }
-
-    return { success: true };
+    await requestEmail('password', userId);
   };
 
   const updateReservationStatus = async (
@@ -1789,16 +1433,9 @@ export function useHotelStore() {
       // Sync reservation changes locally
       setReservations(prev => prev.map(r => r.id === resId ? { ...r, ...changes } : r));
 
-      // Si el estado pasa de pendiente de pago a confirmada, enviar el correo de confirmación
-      if (status === 'confirmada' && targetRes.estado === 'pendiente') {
-        const parentHotel = hotels.find(h => h.id === targetRes.hotelId);
-        const roomObj = rooms.find(r => r.id === targetRes.roomId);
-        const guestUser = users.find(u => u.id === targetRes.guestId);
-        sendReservationEmailNotification({ ...targetRes, ...changes }, parentHotel, roomObj, guestUser);
-      }
-
       try {
         const synced = await syncReservationToSupabase({ ...targetRes, ...changes });
+        if (synced.success && status === 'confirmada' && targetRes.estado === 'pendiente') await requestEmail('booking',resId);
         // Check-out: envía al SRI la factura automática que creó la base, sin esperar al cron
         if (synced.success && status === 'finalizada') procesarFacturaDeReserva(resId).catch(() => undefined);
       } catch (err) {
@@ -2153,21 +1790,6 @@ export function useHotelStore() {
     }
     if (rsvErr) details.reservations.error = rsvErr;
 
-    // 5. Sync Logs
-    let logsErr = '';
-    for (const l of logs) {
-      try {
-        const res = await syncLogToSupabase(l);
-        if (res.success) {
-          details.logs.count++;
-        } else {
-          logsErr = res.error || 'Error desconocido';
-        }
-      } catch (e: any) {
-        logsErr = e.message || String(e);
-      }
-    }
-    if (logsErr) details.logs.error = logsErr;
 
     const hasErrors = !!(details.hotels.error || details.rooms.error || details.users.error || details.reservations.error || details.logs.error);
     return {
@@ -2177,36 +1799,26 @@ export function useHotelStore() {
   };
 
   const sendChatMessage = async (msg: ChatMessage) => {
+    const stored = await syncChatMessageToSupabase(msg);
+    if (!stored.success) {
+      notify.error('No se pudo enviar el mensaje.');
+      return;
+    }
     setMessages(prev => {
       if (prev.some(m => m.id === msg.id)) return prev;
       return sortMessagesChronologically([...prev, msg]);
     });
 
-    // Emit live chat message via persistent WebSocket connection
-    try {
-      const socket = getSocket();
-      if (socket) {
-        socket.emit("chat:message", msg);
-      }
-    } catch (e) {
-      console.warn("WebSocket sendChatMessage emit error:", e);
-    }
-
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       try {
         const bc = new BroadcastChannel('roomia_live_chat_sync');
-        bc.postMessage({ type: 'CHAT_MSG', msg });
+        bc.postMessage({ type: 'CHAT_MSG' });
         bc.close();
       } catch (e) {
         // silent
       }
     }
 
-    try {
-      await syncChatMessageToSupabase(msg);
-    } catch (e) {
-      console.error("ChatMessage Sync error:", e);
-    }
   };
 
   const markMessagesAsRead = async (
@@ -2241,15 +1853,6 @@ export function useHotelStore() {
       return m;
     }));
 
-    // Emit read status via persistent WebSocket connection
-    try {
-      const socket = getSocket();
-      if (socket) {
-        socket.emit("chat:read", { hotelId, senderId, senderRole, ...options });
-      }
-    } catch (e) {
-      console.warn("WebSocket markMessagesAsRead emit error:", e);
-    }
     try {
       if (options?.isClientReading || senderRole === 'cliente') {
         const { data } = await supabase

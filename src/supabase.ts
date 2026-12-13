@@ -497,7 +497,7 @@ export async function syncPropertyDetailsToSupabase(hotel: Hotel): Promise<{ suc
       furnished: !!hotel.detallesInmueble?.amueblado,
       parking: !!hotel.detallesInmueble?.tieneEstacionamiento,
       owner_name: hotel.propietario?.nombre || null,
-      owner_phone: hotel.propietario?.telefono || null,
+      owner_phone: null,
       // property_details es de lectura pública: correo y cédula del propietario van solo a hotel_owners
       owner_email: null,
       owner_document: null,
@@ -687,11 +687,12 @@ export async function syncUserToSupabase(user: User): Promise<{ success: boolean
 /**
  * Uploads/Syncs a single reservation to Supabase
  */
-export async function syncReservationToSupabase(res: Reservation): Promise<{ success: boolean; error?: string; overlap?: boolean }> {
+export async function syncReservationToSupabase(res: Reservation, create = false): Promise<{ success: boolean; saved?: Reservation; error?: string; overlap?: boolean }> {
   try {
-    const { error } = await supabase
-      .from('reservations')
-      .upsert(mapReservationToDb(res));
+    const table = supabase.from('reservations');
+    const payload = mapReservationToDb(res);
+    const query = create ? table.insert(payload) : table.update(payload).eq('id', res.id);
+    const { data, error } = await query.select().single();
 
     if (error) {
       console.warn('Supabase syncReservation error:', error);
@@ -699,41 +700,7 @@ export async function syncReservationToSupabase(res: Reservation): Promise<{ suc
       const overlap = error.code === '23P01' || (error.message || '').includes('RESERVA_SOLAPADA');
       return { success: false, error: error.message, overlap };
     }
-    return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message || String(err) };
-  }
-}
-
-/**
- * Uploads/Syncs a single audit log to Supabase
- */
-export async function syncLogToSupabase(log: ActivityLog): Promise<{ success: boolean; error?: string }> {
-  try {
-    // insert (no upsert): un upsert exige además permiso de lectura sobre la fila, y los
-    // logs solo los pueden leer los administradores. Con insert, huéspedes y recepción
-    // siguen registrando actividad aunque no puedan consultarla.
-    const { error } = await supabase
-      .from('logs')
-      .insert({
-        id: log.id,
-        timestamp: log.timestamp,
-        user: log.user,
-        role: log.role,
-        action: log.action,
-        detalles: log.detalles
-      });
-
-    if (error) {
-      if (error.code === '23505') {
-        return { success: true }; // el log ya estaba guardado
-      }
-      if (error.code !== '42501') {
-        console.warn('Supabase syncLog error:', error);
-      }
-      return { success: false, error: error.message };
-    }
-    return { success: true };
+    return { success: true, saved: mapReservationFromDb(data) };
   } catch (err: any) {
     return { success: false, error: err.message || String(err) };
   }
@@ -760,57 +727,19 @@ export async function deleteRowFromSupabase(table: 'hotels' | 'rooms' | 'users' 
 }
 
 export function mapChatMessageToDb(msg: ChatMessage): any {
-  const isInternal = msg.channel === 'internal';
-  let dbText = msg.text || '';
-
-  // Si el mensaje es de staff y va dirigido a un cliente específico, codificar el tag seguro
-  const targetClient = msg.recipientId || msg.customerId;
-  if (!isInternal && targetClient && msg.senderRole !== 'cliente') {
-    if (!dbText.startsWith(`[TO_CLIENT:${targetClient}]`)) {
-      // Limpiar cualquier tag anterior si existiera
-      dbText = dbText.replace(/^\[TO_CLIENT:[^\]]+\]/, '');
-      dbText = `[TO_CLIENT:${targetClient}]${dbText}`;
-    }
-  } else if (isInternal && !dbText.startsWith('[INTERNAL_STAFF]')) {
-    dbText = `[INTERNAL_STAFF]${dbText}`;
-  }
-
   return {
-    id: msg.id,
-    senderid: msg.senderId,
-    sendername: msg.senderName,
-    senderrole: msg.senderRole,
-    hotelid: msg.hotelId,
-    text: dbText,
-    timestamp: msg.timestamp,
-    read: msg.read
+    id: msg.id, hotelid: msg.hotelId, text: msg.text,
+    channel: msg.channel || 'guest',
+    recipientid: msg.senderRole === 'cliente' ? null : msg.recipientId || msg.customerId || null
   };
 }
 
 export function mapChatMessageFromDb(db: any): ChatMessage {
   if (!db) return db;
-  let rawText = db.text || '';
-  let channel: 'guest' | 'internal' = 'guest';
-  let recipientId: string | undefined = db.recipientid || db.recipientId || undefined;
-  let customerId: string | undefined = db.customerid || db.customerId || undefined;
-
-  if (rawText.startsWith('[INTERNAL_STAFF]')) {
-    channel = 'internal';
-    rawText = rawText.substring('[INTERNAL_STAFF]'.length);
-  } else if (db.channel === 'internal') {
-    channel = 'internal';
-  }
-
-  // Parsear tag seguro de destinatario [TO_CLIENT:id] si viene en el texto
-  if (rawText.startsWith('[TO_CLIENT:')) {
-    const match = rawText.match(/^\[TO_CLIENT:([^\]]+)\]/);
-    if (match) {
-      recipientId = match[1];
-      customerId = match[1];
-      rawText = rawText.substring(match[0].length);
-    }
-  }
-
+  const rawText = db.text || '';
+  const channel = db.channel === 'internal' ? 'internal' : 'guest';
+  const recipientId = db.recipientid || undefined;
+  let customerId = recipientId;
   const senderRole = db.senderrole !== undefined ? db.senderrole : (db.senderRole || 'cliente');
   const senderId = db.senderid !== undefined ? db.senderid : (db.senderId || '');
 
@@ -865,7 +794,7 @@ export async function syncChatMessageToSupabase(msg: ChatMessage): Promise<{ suc
   try {
     const { error } = await supabase
       .from('messages')
-      .upsert(mapChatMessageToDb(msg));
+      .insert(mapChatMessageToDb(msg));
     if (error) {
       console.warn('Supabase syncChatMessage error:', error);
       return { success: false, error: error.message };

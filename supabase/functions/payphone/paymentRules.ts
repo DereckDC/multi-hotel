@@ -119,11 +119,13 @@ export function makeClientTransactionId(reservationId: string, random: string): 
 
 /** ¿La respuesta de confirmación de Payphone corresponde al cobro esperado y fue aprobada? */
 export function checkConfirmation(
-  expected: { clientTransactionId: string; amountCents: number },
-  res: { statusCode?: number; transactionStatus?: string; clientTransactionId?: string; amount?: number },
+  expected: { clientTransactionId: string; amountCents: number; transactionId?:string },
+  res: { statusCode?: number; transactionStatus?: string; clientTransactionId?: string; amount?: number; currency?:string; transactionId?:string },
 ): "aprobado" | "cancelado" | "no_coincide" {
+  if ((res.currency !== undefined && res.currency !== "USD") ||
+      (res.transactionId !== undefined && res.transactionId !== expected.transactionId)) return "no_coincide";
   if (res.clientTransactionId !== expected.clientTransactionId) return "no_coincide";
-  if (res.statusCode === 3 && String(res.transactionStatus ?? "Approved").toLowerCase() === "approved") {
+  if (res.statusCode === 3 && String(res.transactionStatus ?? "").toLowerCase() === "approved") {
     return Number(res.amount) === expected.amountCents ? "aprobado" : "no_coincide";
   }
   return "cancelado";

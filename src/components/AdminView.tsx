@@ -531,7 +531,7 @@ export default function AdminView({
 
   const folderOf = (target: 'hotel' | 'room' | 'property') =>
     target === 'room'
-      ? imageFolder('rooms', editingRoom?.id)
+      ? imageFolder('hotels', editingRoom?.hotelId)
       : imageFolder('hotels', target === 'hotel' ? editingHotel?.id : editingProperty?.id);
 
   /** Agrega una dirección ya guardada en Roomia (o un video) a la lista, con tope de 15 */
@@ -611,7 +611,7 @@ export default function AdminView({
       onUpdateRoomStatus(roomToSave.id, roomToSave.estado, activeUser.nombre, activeUser.rol, roomStatusChangeReason);
     }
 
-    onSaveRoom(await withStoredImages(roomToSave, imageFolder('rooms', roomToSave.id)));
+    onSaveRoom(await withStoredImages(roomToSave, imageFolder('hotels', roomToSave.hotelId)));
     setShowRoomModal(false);
     setEditingRoom(null);
   };

@@ -8,7 +8,6 @@ import { User } from '../types';
 import { Mail, Check, Chrome, ShieldAlert, KeyRound, Loader2, ArrowRight, Inbox, RefreshCw, LogOut, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase, syncUserToSupabase, mapUserFromDb, isEmailRegistered } from '../supabase';
-import { getApiBaseUrl } from '../store';
 import { getPublicOrigin } from '../utils/platform';
 import { friendlyError } from '../utils/errors';
 import { BrandLogo } from './BrandLogo';
@@ -148,7 +147,7 @@ export default function LoginView({
             console.warn('Profile fetch warning:', e);
           }
           if (!matchedUser) {
-            matchedUser = users.find(u => u && (u.id === sbUser.id || u.email?.toLowerCase() === emailLower));
+            matchedUser = users.find(u => u && (u.id === sbUser.id));
           }
           if (!matchedUser) {
             matchedUser = {
@@ -170,46 +169,11 @@ export default function LoginView({
         console.warn('Supabase Auth sign-in attempt warning:', authErr);
       }
 
-      // 2. If Supabase Auth did not authenticate the user, verify candidate credentials strictly
-      if (!authenticatedViaSupabase) {
-        let candidateUser: User | undefined;
-        try {
-          const { data: dbUser } = await supabase
-            .from('users')
-            .select('*')
-            .ilike('email', emailLower)
-            .maybeSingle();
-          if (dbUser) {
-            candidateUser = mapUserFromDb(dbUser);
-          }
-        } catch (e) {
-          console.warn('Database user search warning:', e);
-        }
-
-        if (!candidateUser) {
-          candidateUser = users.find(u => u && u.email && u.email.toLowerCase() === emailLower);
-        }
-
-        if (candidateUser) {
-          // If the candidate user has a specific local password (e.g. temporary password set during reset)
-          if (candidateUser.password) {
-            if (candidateUser.password === passwordInput) {
-              matchedUser = candidateUser;
-            } else {
-              throw new Error('Correo electrónico o contraseña incorrectos.');
-            }
-          } else {
-            // User exists in system, but Supabase Auth rejected credentials and no matching local password exists.
-            throw new Error('Correo electrónico o contraseña incorrectos.');
-          }
-        } else {
-          // User not found at all
-          throw new Error('Correo electrónico o contraseña incorrectos. Si no tienes cuenta, por favor regístrate.');
-        }
-      }
+      if (!authenticatedViaSupabase) throw new Error('Correo electrónico o contraseña incorrectos.');
 
       if (matchedUser) {
-        if (matchedUser.estado === 'inactivo') {
+        if (matchedUser.estado !== 'activo') {
+          await supabase.auth.signOut({scope:'local'});
           setErrorMsg('Esta cuenta está inactiva. Comunícate con el administrador.');
           setLoadingType(null);
           return;
@@ -276,33 +240,18 @@ export default function LoginView({
     setLoadingType('email');
 
     try {
-      let sbUserId = `user-${Date.now()}`;
-      let isConfirmedSession = true;
-
-      // Attempt Supabase Auth registration
-      try {
-        const { data, error } = await supabase.auth.signUp({
-          email: emailLower,
-          password: newPassword,
-          options: {
-            data: {
-              nombre: newName.trim(),
-              apellido: newLastName.trim(),
-              telefono: newPhone.trim(),
-              documento: newDoc.trim()
-            }
-          }
-        });
-
-        if (!error && data?.user) {
-          sbUserId = data.user.id;
-          if (!data.session) {
-            isConfirmedSession = false;
-          }
-        }
-      } catch (authErr) {
-        console.warn('Supabase Auth signUp warning (falling back to direct DB record):', authErr);
-      }
+      const { data, error } = await supabase.auth.signUp({
+        email: emailLower,
+        password: newPassword,
+        options: { data: {
+          nombre: newName.trim(), apellido: newLastName.trim(),
+          telefono: newPhone.trim(), documento: newDoc.trim()
+        } }
+      });
+      if (error) throw error;
+      if (!data.user) throw new Error('Registro no disponible');
+      const sbUserId = data.user.id;
+      const isConfirmedSession = Boolean(data.session);
 
       const newUser: User = {
         id: sbUserId,
@@ -317,8 +266,8 @@ export default function LoginView({
         estado: 'activo'
       };
 
-      // Always persist the user profile in the Supabase database
-      await onRegisterUser(newUser);
+      // Auth crea el perfil. El correo de bienvenida requiere una sesión válida.
+      if (isConfirmedSession) await onRegisterUser(newUser);
 
       if (!isConfirmedSession) {
         setPendingDraftUser(newUser);
@@ -364,7 +313,7 @@ export default function LoginView({
       if (data.user) {
         if (pendingDraftUser) {
           // If we have a pending draft user record, register it into the users db model now that they're authenticated
-          await onRegisterUser(pendingDraftUser);
+          await onRegisterUser({ ...pendingDraftUser, id: data.user.id });
         }
         onLoginSuccess(data.user.id);
         setErrorMsg('');

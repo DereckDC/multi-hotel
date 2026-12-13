@@ -379,11 +379,9 @@ async function supabaseGet<T>(query: string): Promise<T> {
 
 const HOTEL_FIELDS = 'id,nombre,descripcion,ubicacion,ciudad,provincia,estado,tipo:contacto->>tipoEstablecimiento,finalidad:contacto->>finalidad,precio:contacto->detallesInmueble->>precio';
 
-async function loadIndexHtml(req: VercelRequest): Promise<string> {
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
-  const origin = host ? `https://${host}` : SITE;
+async function loadIndexHtml(): Promise<string> {
   try {
-    const res = await fetch(`${origin}/index.html`);
+    const res = await fetch(SITE + '/index.html', { redirect: 'error' });
     if (res.ok) return await res.text();
   } catch {
     // se usa la página mínima de abajo
@@ -404,7 +402,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const rawPath = String(req.query.path || '/');
     const slug = decodeURIComponent(rawPath).replace(/^\/+|\/+$/g, '');
-    const indexHtml = await loadIndexHtml(req);
+    const indexHtml = await loadIndexHtml();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=86400');
 
@@ -434,6 +432,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).send(renderSitemap([], new Date().toISOString().slice(0, 10)));
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.status(200).send(await loadIndexHtml(req));
+    return res.status(200).send(await loadIndexHtml());
   }
 }

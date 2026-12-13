@@ -503,6 +503,7 @@ export default function ReceptionView({
         const generatedId = 'usr-' + Date.now();
         const genPassword = 'RoomiaPass' + Math.floor(1000 + Math.random() * 9000);
         const newUser = {
+          hotelId: receptionistHotel.id,
           id: generatedId,
           nombre: walkInNombre.trim(),
           apellido: walkInApellido.trim(),
