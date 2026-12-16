@@ -1,3 +1,5 @@
+import {MapsReviews} from "./MapsReviews";
+import {RoomiaBenefits} from "./RoomiaBenefits";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -2507,10 +2509,12 @@ export default function ClientView({
                       )}
                     </div>
 
+                    <a className="block rounded-2xl p-4 bg-teal-50 font-semibold text-teal-900" href={"https://club.roomiapms.site/?discover&city="+encodeURIComponent(activeHotel?.ciudad||"")} target="_blank" rel="noreferrer">Explora negocios y ofertas de la zona en Roomia Discover ↗</a>
+                    <MapsReviews id={selectedHotelId || undefined} origin="https://club.roomiapms.site"/>
                     {total === 0 ? (
                       <div className="rounded-2xl border border-neutral-200 bg-white p-6 text-center shadow-sm">
                         <Star className="mx-auto mb-2 h-6 w-6 text-neutral-300" />
-                        <p className="text-sm font-semibold text-brand-navy1 text-center">Todavía no hay opiniones</p>
+                        <p className="text-sm font-semibold text-brand-navy1 text-center">Todavía no hay opiniones en Roomia</p>
                         <p className="text-sm text-neutral-500 mt-0.5 text-center">Después de tu estadía podrás dejar la tuya.</p>
                       </div>
                     ) : (
@@ -2613,6 +2617,7 @@ export default function ClientView({
                 return (
                   <div key={res.id} className="bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm flex flex-col justify-between">
                     
+                    <RoomiaBenefits reservation={res.id}/>
                     {/* Header bar within reservation item */}
                     <div className="p-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50">
                       <div>

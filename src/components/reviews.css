@@ -1,0 +1,105 @@
+.reviewStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  min-width: 0;
+  margin: 6px 0;
+}
+.reviewStrip .reviewLink,
+.reviewStrip .starLine button,
+.reviewStrip .closeReview {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 0;
+  margin: 0;
+  background: none;
+  color: #914421;
+  border: 0;
+  cursor: pointer;
+  font: 650 14px/1.25 system-ui;
+  min-height: 38px;
+}
+.reviewStrip .starLine button {
+  width: 44px;
+  height: 44px;
+}
+.reviewForm {
+  width: 100%;
+  padding: 12px 0;
+}
+.reviewForm textarea {
+  display: block;
+  box-sizing: border-box;
+  font: 16px system-ui;
+  padding: 10px;
+  border: 1px solid #cfc1ad;
+  border-radius: 12px;
+  width: 100%;
+  background: white;
+  color: #31211a;
+}
+.reviewForm p {
+  font-size: 13px;
+}
+.reviewForm .primary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #196059;
+  color: white;
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: bold;
+  width: 100%;
+}
+.reviewItem {
+  padding: 12px 0;
+  border-top: 1px solid #dfd7cc;
+}
+.reviewItem span {
+  color: #a35d0a;
+}
+.reviewItem p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.reviewStrip .clubDialog {
+  box-sizing: border-box;
+  border: none;
+  border-radius: 20px;
+  color: #39251b;
+  padding: 18px;
+  width: min(460px, 92vw);
+  max-height: 84dvh;
+  overflow: auto;
+  background: #fffdfa;
+  overflow-wrap: anywhere;
+  margin: auto;
+}
+.reviewStrip .clubDialog::backdrop {
+  background: #10221fb0;
+}
+.clubDialog .closeReview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  float: right;
+  min-width: 36px;
+  min-height: 36px;
+  color: #532e20;
+  background: #f5eadb;
+  margin: 0 0 8px 6px;
+  padding: 6px;
+  border-radius: 50%;
+}
+.reviewStrip .clubDialog h3 {
+  font-size: 23px;
+}
+.reviewStrip .clubDialog small {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: #64544c;
+}

@@ -1,3 +1,4 @@
+import {RoomiaBenefits} from "./RoomiaBenefits";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -1021,6 +1022,7 @@ export default function AdminView({
         <SubscriptionsView users={users} hotels={hotels} rooms={rooms} />
       )}
 
+      {adminTab === 'dashboard' && (isSuper ? <a className="block p-4 bg-white rounded-2xl font-semibold" href="https://club.roomiapms.site/?platform" target="_blank" rel="noreferrer">Roomia Club · Gestionar negocios y patrocinios ↗</a> : <RoomiaBenefits staff/>)}
       {/* MAIN ADMIN GRAPHICS DASHBOARD TAB */}
       {adminTab === 'dashboard' && (
         <DashboardView

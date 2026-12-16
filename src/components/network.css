@@ -1,0 +1,92 @@
+.netRoot {
+  max-width: 1080px;
+  margin: 18px auto;
+  font: 15px/1.5 system-ui;
+  color: #163833;
+  --rust: #146859;
+  --line: #d4e3db;
+}
+.netRoot fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.netHero,
+.netBox,
+.netNotice {
+  padding: 22px;
+  border-radius: 22px;
+  margin-bottom: 14px;
+  border: 1px solid #dbe7dc;
+  background: white;
+}
+.netHero {
+  background: linear-gradient(125deg, #073933, #167466);
+  color: white;
+}
+.netRoot :is(h2, h3) {
+  font-weight: 750;
+  line-height: 1.2;
+  margin: 10px 0;
+}
+.netRoot h2 {
+  font-size: 30px;
+}
+.netRoot h3 {
+  font-size: 22px;
+}
+.netRoot p {
+  margin: 10px 0;
+}
+.netRoot :is(.netHero, .netBox, .netTabs) button {
+  background: #106456;
+  color: white;
+  padding: 10px 16px;
+  border-radius: 14px;
+  margin: 5px;
+  cursor: pointer;
+}
+.netRoot .netHero button,
+.netTabs button[aria-pressed="true"] {
+  background: #f9d598;
+  color: #18342e;
+}
+.netRoot a {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.netRoot summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.netBox :is(input:not([type="checkbox"]), select, progress) {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #ceded8;
+  border-radius: 12px;
+  margin: 10px 0;
+  background: white;
+  color: #19382d;
+}
+.netBox progress {
+  padding: 0;
+  accent-color: #00795d;
+}
+.netGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.netTabs {
+  margin-bottom: 14px;
+}
+.netNotice {
+  background: #fff3d9;
+  position: sticky;
+  top: 15px;
+  z-index: 2;
+}
+.netRoot button:disabled {
+  opacity: 0.6;
+}
