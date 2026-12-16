@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, BedDouble, Compass, Gift, MapPin, Waves } from 'lucide-react';
+import { ArrowUpRight, BedDouble, Compass, Gift, Waves } from 'lucide-react';
 import './tourism-network.css';
 
 const steps = [
@@ -20,7 +20,6 @@ export function TourismNetwork({ compact = false }: { compact?: boolean }) {
       id={compact ? 'red-turistica' : 'ecosistema'}>
       <div className="ecoIntro">
         <div>
-          <span className="ecoTag"><MapPin size={16} aria-hidden /> Santa Elena · Ecuador</span>
           <Title>{compact ? 'Descubre Ecuador con Roomia Club' : 'Roomia Club conecta tu alojamiento con los negocios de tu ciudad'}</Title>
           <p>{compact
             ? 'Nuestra red turística empieza en Santa Elena. Explora cafés, restaurantes y tours cerca de tu alojamiento, encuentra cupones y acumula puntos o sellos en los negocios participantes.'

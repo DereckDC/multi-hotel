@@ -1,4 +1,5 @@
-import {RoomiaBenefits} from "./RoomiaBenefits";
+import {ClubDesk} from "./ClubDesk";
+import {HotelGuides} from "./Guide";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -757,6 +758,8 @@ export default function AdminView({
 
   const getTabLabel = () => {
     switch (adminTab) {
+      case 'club': return 'Fidelización';
+      case 'guide': return 'Guía turística';
       case 'dashboard':
         return 'Dashboard';
       case 'hotels':
@@ -1022,7 +1025,8 @@ export default function AdminView({
         <SubscriptionsView users={users} hotels={hotels} rooms={rooms} />
       )}
 
-      {adminTab === 'dashboard' && (isSuper ? <a className="block p-4 bg-white rounded-2xl font-semibold" href="https://club.roomiapms.site/?platform" target="_blank" rel="noreferrer">Roomia Club · Gestionar negocios y patrocinios ↗</a> : <RoomiaBenefits staff/>)}
+      {adminTab === 'club' && <ClubDesk hotels={allowedHotels} selected={myHotelId} isSuper={isSuper}/>}
+      {adminTab === 'guide' && <HotelGuides hotels={allowedHotels}/>}
       {/* MAIN ADMIN GRAPHICS DASHBOARD TAB */}
       {adminTab === 'dashboard' && (
         <DashboardView

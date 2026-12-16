@@ -892,6 +892,14 @@ export default function App() {
                 onClick: () => { setAdminActiveTab('incidents'); setSidebarOpen(false); }
               },
               {
+                icon: Star, label: "Fidelización", active: adminActiveTab === 'club',
+                onClick: () => {setAdminActiveTab('club');setSidebarOpen(false);}
+              },
+              {
+                icon: Compass, label: "Guía turística", active: adminActiveTab === 'guide',
+                onClick: () => {setAdminActiveTab('guide');setSidebarOpen(false);}
+              },
+              {
                 icon: ClipboardList,
                 label: "Bitácora",
                 active: adminActiveTab === 'logs',

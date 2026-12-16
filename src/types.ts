@@ -258,4 +258,4 @@ export interface ExternalBlock {
 
 
 /** Pestañas del panel de administración (Mi plan: admin de hotel · Suscripciones: superadmin) */
-export type AdminTab = 'dashboard' | 'hotels' | 'properties' | 'rooms' | 'users' | 'logs' | 'reservations' | 'refunds' | 'incidents' | 'plan' | 'subscriptions' | 'billing';
+export type AdminTab = 'club' | 'guide' | 'dashboard' | 'hotels' | 'properties' | 'rooms' | 'users' | 'logs' | 'reservations' | 'refunds' | 'incidents' | 'plan' | 'subscriptions' | 'billing';

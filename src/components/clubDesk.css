@@ -1,0 +1,114 @@
+.rcDesk {
+  min-width: 0;
+  color: #102e46;
+  display: grid;
+  gap: 15px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rcDesk :is(.rcBody, .rcHead, .rcTabs, article, fieldset) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rcDesk .rcBody,
+.rcDesk > .rcHead {
+  background: white;
+  border: 1px solid #dae6e7;
+  border-radius: 20px;
+  padding: clamp(15px, 2vw, 26px);
+}
+.rcHead,
+.rcTabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rcHead {
+  justify-content: space-between;
+}
+.rcHead > * {
+  max-width: 100%;
+}
+.rcDesk h3,
+.rcDesk h4 {
+  font-weight: 750;
+}
+.rcDesk h3 {
+  font-size: 1.25rem;
+}
+.rcDesk p,
+.rcDesk article,
+.rcDesk h4 {
+  margin: 12px 0;
+}
+.rcDesk article {
+  border-top: 1px solid #dde5eb;
+  padding-top: 12px;
+}
+.rcDesk a,
+.rcDesk summary {
+  cursor: pointer;
+  color: #00675f;
+  font-weight: 650;
+}
+.rcTabs button,
+.rcBody button:not([aria-haspopup]) {
+  border: 1px solid #c9dcd9;
+  border-radius: 11px;
+  padding: 10px 13px;
+  color: #164e50;
+  background: white;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.rcTabs button[aria-pressed="true"],
+.rcBody form button[type="submit"],
+.rcBody form button:not([type]) {
+  background: #075d54;
+  color: white;
+}
+.rcBody form,
+.rcCounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: end;
+  gap: 14px;
+  margin: 16px 0;
+}
+.rcDesk label,
+.rcBody form > div {
+  display: block;
+  font-size: 0.875rem;
+  min-width: 0;
+}
+.rcDesk input:not([type="checkbox"]):not([aria-hidden]) {
+  padding: 10px;
+  border: 1px solid #cbd7df;
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border-radius: 10px;
+}
+.rcCounts div {
+  background: #edf7f6;
+  padding: 15px;
+  border-radius: 12px;
+}
+.rcCounts b {
+  display: block;
+  font-size: 1.6rem;
+  color: #095e54;
+}
+.rcBody [role="alert"] {
+  color: #932515;
+}
+.rcBody [role="status"] {
+  color: #006654;
+}
+.rcDesk button:disabled {
+  opacity: 0.55;
+}
+.rcBody .netBox h3 {
+  grid-column: 1/-1;
+}

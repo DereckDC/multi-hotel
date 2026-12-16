@@ -13,3 +13,9 @@ test('Roomia Club aparece en el catálogo, la landing y la versión para buscado
     for (const key of ['Roomia Club','Santa Elena','Ecuador','https://club.roomiapms.site/?discover','https://club.roomiapms.site/negocios'])assert.ok(s.includes(key),key);
   }
 });
+test('La navegación del hotel abre los módulos y la promoción prescinde del rótulo geográfico',()=>{
+  assert.ok(!component('TourismNetwork').includes('Santa Elena · Ecuador'));
+  const app=readFileSync('src/App.tsx','utf8');
+  for(const title of ['Fidelización','Guía turística'])assert.ok(app.includes(title));
+  for(const title of ['Resumen','Clientes frecuentes','Productos y servicios','Puntos y sellos','Premios','Cupones','Campañas','Ranking','Configuración'])assert.ok(component('ClubDesk').includes(title),title);
+});

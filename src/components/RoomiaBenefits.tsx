@@ -5,7 +5,7 @@ import { Network } from "./Network";
 const origin =
   import.meta.env.VITE_ROOMIA_CLUB_ORIGIN || "https://club.roomiapms.site";
 
-function HotelProgram({ w, act }: any) {
+export function HotelProgram({ w, act }: any) {
   const s = w.store;
   if (!w.owner)
     return (
@@ -24,7 +24,7 @@ function HotelProgram({ w, act }: any) {
           mode: f.get("mode"),
           base: "total",
           step: Math.round(Number(f.get("step")) * 100),
-          rate: 1,
+          rate: Number(f.get("rate")),
           goal: Number(f.get("goal")),
           prize: f.get("prize"),
           promo: s.promo,
@@ -50,6 +50,10 @@ function HotelProgram({ w, act }: any) {
           required
           defaultValue={s.step / 100}
         />
+      </label>
+      <label>
+        Puntos por tramo de consumo
+        <input type="number" name="rate" min="1" required defaultValue={s.rate || 1}/>
       </label>
       <label>
         Meta

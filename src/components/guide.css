@@ -1,0 +1,347 @@
+.rg-shell,
+.rg-edit {
+  --tint: #08675d;
+  --ink: #13343b;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.rg-shell *,
+.rg-edit * {
+  box-sizing: border-box;
+}
+.rg-shell {
+  background: #f5f6f0;
+  min-height: 100dvh;
+  padding: 0 18px 48px;
+}
+.rg-page {
+  max-width: 790px;
+  margin: auto;
+}
+.rg-shell header {
+  padding: 23px 0;
+}
+.rg-line,
+.rg-row,
+.rg-add,
+.rg-go,
+.rg-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rg-row,
+.rg-add {
+  flex-wrap: wrap;
+}
+.rg-row {
+  justify-content: space-between;
+}
+.rg-shell button,
+.rg-edit button,
+.rg-pill,
+.rg-go {
+  cursor: pointer;
+  font: inherit;
+}
+.rg-shell button,
+.rg-edit button {
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.rg-shell .rg-pill,
+.rg-edit .rg-pill,
+button.rg-pill,
+.rg-pill {
+  font-size: 13px;
+  text-decoration: none;
+  color: #19454c;
+  background: white;
+  border: 1px solid #dce5df;
+  border-radius: 30px;
+  padding: 9px 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button.rg-pill[aria-pressed="true"],
+.rg-edit .rg-pill:hover {
+  background: #d7f7ec;
+}
+.rg-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.rg-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 26px;
+  min-height: 255px;
+  display: flex;
+  align-items: flex-end;
+  background: var(--tint);
+  color: white;
+  padding: clamp(22px, 5vw, 42px);
+}
+.rg-hero img,
+.rg-hero .rg-sea,
+.rg-hero:before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.rg-hero:before {
+  content: "";
+  background: linear-gradient(20deg, #021f29ef, #06283160 64%, transparent);
+  z-index: -1;
+}
+.rg-hero h1,
+.rg-detail h1 {
+  font:
+    normal clamp(34px, 6vw, 54px)/1.05 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  margin: 12px 0;
+}
+.rg-shell small,
+.rg-edit small {
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  font-weight: 750;
+}
+.rg-shell p,
+.rg-edit p {
+  margin: 6px 0;
+}
+.rg-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 18px 0;
+}
+.rg-tiles button {
+  background: white;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: flex-start;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 650;
+  padding: 21px;
+  border: 1px solid #e3e9e4;
+  border-radius: 19px;
+  transition: transform 0.18s;
+}
+.rg-tiles button:hover {
+  transform: translateY(-3px);
+  border-color: var(--tint);
+}
+.rg-tiles svg {
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 9%, white);
+  padding: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.rg-shell footer {
+  margin-top: 36px;
+  text-align: center;
+  font-size: 12px;
+  color: #526e70;
+}
+.rg-detail,
+.rg-edit aside,
+.rg-controls {
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid #dfe6e6;
+  background: white;
+  border-radius: 22px;
+  margin: 19px 0;
+}
+.rg-shell .rg-go,
+.rg-edit .rg-go {
+  background: #124952;
+  color: white;
+  padding: 13px 22px;
+  font-weight: 650;
+  border-radius: 14px;
+  justify-content: center;
+  text-decoration: none;
+  margin: 15px 0;
+  border: none;
+}
+.rg-edit button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.rg-detail article,
+.rg-edit article {
+  padding: 18px 0;
+  margin: 14px 0;
+  border-top: 1px solid #e2e7e5;
+}
+.rg-detail small,
+.rg-edit small {
+  color: #985b0a;
+}
+.rg-detail article a {
+  color: #08675d;
+  font-weight: 700;
+}
+.rg-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 30%);
+  gap: 16px;
+  align-items: start;
+}
+.rg-edit h2,
+.rg-detail h2 {
+  font-size: 21px;
+  font-weight: 700;
+  margin: 12px 0 5px;
+}
+.rg-edit p {
+  font-size: 14px;
+  color: #486266;
+}
+.rg-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 16px 0;
+}
+.rg-edit label,
+.rg-detail label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.rg-edit input:not([type="checkbox"]),
+.rg-detail input,
+.rg-edit textarea {
+  display: block;
+  background: #f7faf9;
+  border: 1px solid #d2dfdf;
+  border-radius: 9px;
+  margin-top: 4px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px;
+  font: inherit;
+  font-weight: 400;
+}
+.rg-add {
+  margin-top: 14px;
+}
+.rg-edit aside {
+  position: sticky;
+  top: 92px;
+}
+.rg-print {
+  text-align: center;
+}
+.rg-print img {
+  width: 100%;
+  max-width: 300px;
+  margin: auto;
+}
+.rg-edit aside .rg-row {
+  margin: 20px 0 5px;
+}
+.rg-save {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 8px 0;
+}
+.rg-save .rg-add {
+  margin: 0;
+}
+.rg-code {
+  font: 600 22px monospace;
+  user-select: all;
+}
+@media (max-width: 720px) {
+  .rg-edit {
+    display: block;
+  }
+  .rg-fields {
+    grid-template-columns: 1fr;
+  }
+  .rg-tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .rg-tiles button {
+    padding: 16px;
+    font-size: 14px;
+  }
+  .rg-hero {
+    min-height: 225px;
+  }
+  .rg-edit aside {
+    position: static;
+  }
+}
+@media print {
+  body:has(.rg-print) * {
+    visibility: hidden !important;
+  }
+  body .rg-print,
+  body .rg-print * {
+    visibility: visible !important;
+  }
+  body .rg-print {
+    position: fixed;
+    inset: 10% 0;
+    background: white;
+    font-size: 20px;
+  }
+  body:has(.rg-print) .rg-controls {
+    display: none;
+  }
+}
+
+.rg-sponsor {
+  padding: 14px 0;
+  border-bottom: 1px solid #dfded7;
+  min-width: 0;
+}
+.rg-sponsor .rg-row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rg-sponsor .rg-row b {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.rg-sponsor .reviewStrip {
+  display: inline-flex;
+  margin: 0 12px 0 0;
+}
+.rg-shell .rg-tiles > * {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+@media (max-width: 420px) {
+  .rg-shell .rg-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rg-shell .rg-tiles button {
+    padding: 10px;
+    min-height: 88px;
+  }
+}

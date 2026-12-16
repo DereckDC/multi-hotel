@@ -1,4 +1,4 @@
-import {StrictMode} from 'react';
+import {StrictMode,lazy,Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import PaymentPage from './components/PaymentPage';
@@ -65,9 +65,11 @@ if (typeof window !== 'undefined') {
 // /pago/... es una página aparte (Cajita de Payphone): no carga la app completa ni pide sesión
 const isPaymentRoute = typeof window !== 'undefined' && /^\/pago\/[^/]+\/?$/.test(window.location.pathname);
 
+const GuideRoute=lazy(()=>import('./components/Guide'));
+const guide=/^\/guia\/[0-9a-f-]{36}\/?$/i.test(location.pathname);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isPaymentRoute ? <PaymentPage /> : <App />}
+    {guide?<Suspense fallback={<p>Cargando guía…</p>}><GuideRoute/></Suspense>:isPaymentRoute ? <PaymentPage /> : <App />}
   </StrictMode>,
 );
 
