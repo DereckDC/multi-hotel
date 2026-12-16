@@ -114,7 +114,7 @@ function Program({ hotel, tab, isSuper }: any) {
       if (op !== "panel") {
         await request(
           op === "enrollHotel"
-            ? { action: op, hotel }
+            ? { action: op, hotel, code: args.code }
             : { action: "desk", hotel, op, args },
         );
         M("Operación registrada en Roomia Club.");
@@ -175,11 +175,12 @@ function Program({ hotel, tab, isSuper }: any) {
       {msg && <p role="status">{msg}</p>}
       {busy && <p>Consultando Club…</p>}
       {!w && !busy && !isSuper && (
-        <button onClick={() => run("enrollHotel")}>
-          Activar programa como propietario
-        </button>
+        <section>
+          <p>Como propietario, genera un código en <a href={origin+"/?panel"} target="_blank" rel="noreferrer">Mi negocio de Club</a>. El hotel se vincula sin otra solicitud y ocupa un cupo cuando esté activo. El perfil de Discover requiere aprobación.</p>
+          {form("Vincular hotel",(f:any)=>run("enrollHotel",f),<Field label="Código de Club" name="code"/>)}
+        </section>
       )}
-      {w && (
+      {w?.active===false?<p>Programa pausado. El administrador puede asignar un cupo desde <a href={origin+"/?panel"} target="_blank" rel="noreferrer">Mi negocio en Club</a>. Los saldos se conservan.</p>:w && (
         <fieldset disabled={busy} key={tab}>
           {!owner && (
             <p>
