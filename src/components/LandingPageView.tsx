@@ -1,3 +1,4 @@
+import { TourismNetwork } from './TourismNetwork';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -31,6 +32,7 @@ const EMAIL = 'roomia.admincontact@gmail.com';
 const NAV = [
   { id: 'problemas', label: 'Soluciones', icon: AlertTriangle },
   { id: 'como-funciona', label: 'Cómo funciona', icon: RefreshCw },
+  { id: 'ecosistema', label: 'Roomia Club', icon: Gift },
   { id: 'funciones', label: 'Funciones', icon: Wrench },
   { id: 'precios', label: 'Precios', icon: Wallet },
   { id: 'preguntas', label: 'Preguntas', icon: MessagesSquare }
@@ -136,10 +138,10 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
       <nav className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-900 pt-safe">
         <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-1">
-            <MenuToggle open={menuOpen} onClick={() => setMenuOpen(o => !o)} className="md:hidden -ml-2" />
+            <MenuToggle open={menuOpen} onClick={() => setMenuOpen(o => !o)} className="xl:hidden -ml-2" />
             <BrandLogo size="lg" showText={true} lightText={true} />
           </div>
-          <div className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <div className="hidden xl:flex items-center gap-4 text-sm font-medium text-slate-300">
             {NAV.map(n => (
               <a key={n.id} href={`#${n.id}`} onClick={(e) => { e.preventDefault(); goTo(n.id); }} className="hover:text-brand-cyan transition-colors">{n.label}</a>
             ))}
@@ -162,14 +164,14 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
           salida: con AnimatePresence el fondo oscuro quedaba tapando la página después de cerrar el menú */}
         {menuOpen && (
           <div
-            className="fixed inset-x-0 bottom-0 z-30 bg-neutral-950/50 backdrop-blur-xs md:hidden animate-fade-in"
+            className="fixed inset-x-0 bottom-0 z-30 bg-neutral-950/50 backdrop-blur-xs xl:hidden animate-fade-in"
             style={{ top: 'calc(4rem + 1px + var(--safe-top))' }}
             onClick={() => setMenuOpen(false)}
           />
         )}
         {menuOpen && (
             <div
-              className="fixed inset-x-0 z-40 flex flex-col overflow-hidden bg-neutral-950 shadow-xl md:hidden animate-fade-in"
+              className="fixed inset-x-0 z-40 flex flex-col overflow-hidden bg-neutral-950 shadow-xl xl:hidden animate-fade-in"
               style={{ top: 'calc(4rem + 1px + var(--safe-top))' }}
               id="landing-mobile-menu"
             >
@@ -379,6 +381,8 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
           </div>
         </div>
       </InteractiveContainer>
+
+      <TourismNetwork />
 
       {/* FUNCIONES */}
       <InteractiveContainer id="funciones" className="py-16 px-4 md:px-6 border-b border-slate-900 scroll-mt-20">

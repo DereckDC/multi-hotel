@@ -1,3 +1,4 @@
+import { TourismNetwork } from './TourismNetwork';
 import {MapsReviews} from "./MapsReviews";
 import {RoomiaBenefits} from "./RoomiaBenefits";
 /**
@@ -1048,19 +1049,7 @@ export default function ClientView({
       
       {/* Portada del catálogo: solo en la lista de hoteles o de propiedades */}
       {bookingRoom === null && selectedHotelId === null && (activeTab === 'explore' || activeTab === 'properties') && (
-        <div className="bg-gradient-to-r from-brand-navy1 to-brand-navy2 rounded-2xl p-5 md:py-6 md:px-8 text-white shadow-xl mb-6 relative overflow-hidden animate-fade-in">
-          <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-2xl transform translate-x-12 -translate-y-12" />
-          <div className="absolute bottom-0 left-0 w-36 h-36 bg-teal-500/10 rounded-full blur-2xl transform -translate-x-12 translate-y-12" />
-          
-          <div className="relative">
-            <h1 className="text-2xl md:text-3xl font-display font-semibold tracking-tight leading-tight">
-              Descubre estadías extraordinarias
-            </h1>
-            <p className="text-white/85 text-sm mt-1.5 leading-relaxed max-w-2xl">
-              Reserva directo con el establecimiento, gestiona tus reservas y descarga tus pre-facturas al instante.
-            </p>
-          </div>
-        </div>
+        <TourismNetwork compact />
       )}
 
       {/* EXPLORE TABS */}

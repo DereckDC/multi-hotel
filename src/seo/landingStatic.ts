@@ -82,12 +82,13 @@ function landingBody(): string {
   const faq = LANDING_FAQ.map(f => `<h3>${e(f.q)}</h3><p>${e(f.a)}</p>`).join('');
 
   return [
-    '<header><a href="/">Roomia PMS</a> · <a href="#precios">Precios</a> · <a href="#preguntas">Preguntas</a></header>',
+    '<header><a href="/">Roomia PMS</a> · <a href="#ecosistema">Roomia Club</a> · <a href="#precios">Precios</a> · <a href="#preguntas">Preguntas</a></header>',
     '<main>',
     `<h1>${e(LANDING_H1)}</h1>`,
     '<p>Evita las dobles reservas, recibe reservas directas sin las comisiones de Airbnb o Booking y mira cuánto gana realmente tu alojamiento, todo desde un panel hecho para anfitriones.</p>',
     `<p><a href="${e(WHATSAPP_DEMO)}">Solicitar demo por WhatsApp</a> · <a href="#precios">Ver planes y precios</a></p>`,
     sections,
+    '<section id="ecosistema"><h2>Roomia Club conecta tu alojamiento con los negocios de tu ciudad</h2><p>La red turística de Ecuador empieza en Santa Elena. Premia las estadías con puntos o sellos, crea cupones y ayuda a tus huéspedes a encontrar restaurantes, cafés y tours en el mapa.</p><a href="https://club.roomiapms.site/?discover">Explorar Roomia Discover</a> · <a href="https://club.roomiapms.site/negocios">Roomia Club para negocios</a></section>',
     '<section id="precios">',
     '<h2>Planes y precios</h2>',
     `<p>Todos los planes incluyen las mismas funciones. ${TRIAL_DAYS} días de prueba gratis, plan anual con ${ANNUAL_FREE_MONTHS} meses gratis y puesta en marcha de ${usd(SETUP_FEE)} (pago único: cargamos tus unidades y capacitamos a tu personal). Los pagos con tarjeta en línea tienen una tarifa del 5 % por transacción; el efectivo y la transferencia en recepción no pagan nada.</p>`,
