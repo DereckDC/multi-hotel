@@ -1,3 +1,4 @@
+import { SelectPicker } from "./ui/SelectPicker";
 import { Reviews } from "./Reviews";
 import React, { useEffect, useState } from "react";
 import "./network.css";
@@ -220,7 +221,8 @@ export function Network({ request, origin = "", Business, reservation }: any) {
                   >
                     <label>
                       Usar programa de la misma marca
-                      <select
+                      <SelectPicker
+                        label="Programa de la marca"
                         name="target"
                         defaultValue={
                           data.hotels.find((x: any) => x.shop === h.pool)?.id ||
@@ -232,7 +234,7 @@ export function Network({ request, origin = "", Business, reservation }: any) {
                             {x.name}
                           </option>
                         ))}
-                      </select>
+                      </SelectPicker>
                     </label>
                     <p>
                       Elige el propio hotel para mantener saldo separado. Solo
@@ -327,7 +329,7 @@ export function Network({ request, origin = "", Business, reservation }: any) {
                             });
                           }}
                         >
-                          <select aria-label="Beneficio" name="benefit">
+                          <SelectPicker aria-label="Beneficio" name="benefit">
                             <option value="">Sin beneficio</option>
                             {t.offers.map((o: any) => (
                               <option key={o.id} value={o.id}>
@@ -340,7 +342,7 @@ export function Network({ request, origin = "", Business, reservation }: any) {
                                 {usd(t.prize.discount)} de descuento
                               </option>
                             )}
-                          </select>
+                          </SelectPicker>
                           <button>Revisar total</button>
                         </form>
                       )}
