@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { SelectPicker } from "./ui/SelectPicker";
-import { HotelProgram } from "./RoomiaBenefits";
+import { HotelProgram, RoomiaBenefits } from "./RoomiaBenefits";
 import "./clubDesk.css";
 const tabs = [
   "Resumen",
@@ -576,6 +576,7 @@ function Program({ hotel, tab, isSuper }: any) {
             ))}
           {tab === 8 && (
             <>
+              {!isSuper && (owner || w.manager) && <RoomiaBenefits staff fixedHotel={hotel}/>}
               {owner && (
                 <>
                   {form(

@@ -9,9 +9,9 @@ const phases: any = {
   cancelled: "Cancelada",
   pending: "Por confirmar",
 };
-export function Network({ request, origin = "", Business, reservation }: any) {
+export function Network({ request, origin = "", Business, reservation, fixedHotel }: any) {
   const [data, D] = useState<any>(),
-    [id, I] = useState(""),
+    [id, I] = useState(fixedHotel || ""),
     [error, E] = useState(""),
     [busy, B] = useState(false),
     [panel, W] = useState<any>(),
@@ -125,7 +125,7 @@ export function Network({ request, origin = "", Business, reservation }: any) {
               <button>Vincular cuentas</button>
             </form>
           )}
-          {!reservation && (
+          {!reservation && !fixedHotel && (
             <div className="netTabs">
               {data.hotels.map((x: any) => (
                 <button

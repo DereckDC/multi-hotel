@@ -76,9 +76,11 @@ export function HotelProgram({ w, act }: any) {
 
 export function RoomiaBenefits({
   staff = false,
+  fixedHotel,
   reservation,
 }: {
   staff?: boolean;
+  fixedHotel?: string;
   reservation?: string;
 }) {
   const [open, set] = useState(false);
@@ -107,14 +109,15 @@ export function RoomiaBenefits({
     >
       <summary className="font-semibold cursor-pointer">
         Roomia Club ·{" "}
-        {staff ? "Programa de fidelidad" : "Mis beneficios y aliados"}
+        {staff ? "Alianzas y saldo de marca" : "Mis beneficios y aliados"}
       </summary>
       {open && (
         <Network
           origin={origin}
           reservation={reservation}
           request={request}
-          Business={staff ? HotelProgram : null}
+          fixedHotel={fixedHotel}
+          Business={staff && !fixedHotel ? HotelProgram : null}
         />
       )}
     </details>
