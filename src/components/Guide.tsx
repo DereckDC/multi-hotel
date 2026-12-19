@@ -1,3 +1,4 @@
+import {hotelPoint,mapLink} from "../mapPoint.mjs";
 import { MapsReviews } from "./MapsReviews";
 import { Reviews } from "./Reviews";
 import { alreadyAllowed, invitations } from "./geo.mjs";
@@ -181,6 +182,10 @@ function Sea() {
     </svg>
   );
 }
+async function guideHash(token:string){
+ const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token.toLowerCase()));
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+}
 export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
   const [g, set] = useState<Guide>(),
     [lang, L] = useState(0),
@@ -189,6 +194,18 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
     [pass, W] = useState(""),
     [error, E] = useState(""),
     [msg, M] = useState("");
+  const [directions,setDirections]=useState("");
+  useEffect(()=>{
+    if(cat!==8)return;
+    let mounted=true;
+    void (async()=>{
+      const {supabase}=await import("../supabase");
+      const {data}=await supabase.from("hotels").select("googlemapsurl,coordenadas").eq("guide_link_hash",await guideHash(link)).maybeSingle();
+      if(mounted)setDirections(mapLink(hotelPoint({...data,googleMapsUrl:data?.googlemapsurl})));
+    })().catch(()=>{if(mounted)setDirections("")});
+    return ()=>{mounted=false};
+  },[cat,link]);
+
   const directory = useListings();
   const [near, N] = useState<any>();
   useEffect(() => alreadyAllowed(N), []);
@@ -465,10 +482,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
               {cat === 8 && (
                 <>
                   <p>{g.address}</p>
-                  {btn(
-                    maps(g.address + " " + g.city),
-                    t("Abrir mapa", "Open map"),
-                  )}
+                  {directions ? btn(directions,t("Abrir mapa","Open map")) : <p>{t("Ubicación exacta pendiente de confirmar","Exact location pending confirmation")}</p>}
                 </>
               )}
               {cat === 9 && (
@@ -584,6 +598,11 @@ export function GuideEditor({
         changes: { published, rotate: rotate ? "yes" : "no", content: g, wifi },
       });
       accept(r);
+      if(r?.token){
+        const {supabase}=await import("../supabase");
+        const {data,error}=await supabase.from("hotels").update({guide_link_hash:await guideHash(r.token)}).eq("id",hotel.id).select("id").single();
+        if(error||!data){E("Guía guardada. Vuelve a guardarla para vincular el mapa del alojamiento.");return;}
+      }
       N(published ? "Guía publicada" : "Guía guardada sin publicar");
     } catch {
       E("No se pudo guardar. Revisa los campos y tus permisos.");
@@ -631,7 +650,7 @@ export function GuideEditor({
           {field("city", "Destino")}
           {field("info", "Información · Español", "area")}
           {field("english", "Information · English", "area")}
-          {field("address", "Dirección")}
+          {field("address", "Dirección")}<p>Al guardar la guía, el mapa usará el marcador del establecimiento. Los próximos ajustes del punto se actualizarán automáticamente.</p>
           {field("phone", "WhatsApp con prefijo de país")}
           {field("logo", "URL del logo", "url")}
           {field("photo", "URL de la foto de portada", "url")}

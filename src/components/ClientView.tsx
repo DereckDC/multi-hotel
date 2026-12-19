@@ -1,3 +1,4 @@
+import {hotelPoint,mapLink} from "../mapPoint.mjs";
 import { TourismNetwork } from './TourismNetwork';
 import {MapsReviews} from "./MapsReviews";
 import {RoomiaBenefits} from "./RoomiaBenefits";
@@ -62,50 +63,6 @@ const onlinePaymentOptions = (res: Reservation): { kind: OnlinePaymentKind; labe
   return [];
 };
 
-export function getMapEmbedUrl(ubicacion: string, googleMapsUrl?: string): string {
-  const cleanUrl = googleMapsUrl ? googleMapsUrl.trim() : '';
-  const cleanUbicacion = ubicacion ? ubicacion.trim() : '';
-
-  if (!cleanUrl && !cleanUbicacion) return '';
-
-  // 1. Full iframe snippet <iframe src="...">
-  if (cleanUrl.includes('<iframe')) {
-    const match = cleanUrl.match(/src=["']([^"']+)["']/i);
-    if (match && match[1]) {
-      return match[1];
-    }
-  }
-
-  // 2. Direct Google Maps Embed URL
-  if (cleanUrl.includes('google.com/maps/embed')) {
-    return cleanUrl;
-  }
-
-  // 3. Extract coordinates inside any URL (e.g. @-0.18065,-78.46783 or ?q=-0.18065,-78.4678)
-  const coordsMatch = cleanUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || cleanUrl.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (coordsMatch && coordsMatch[1] && coordsMatch[2]) {
-    return `https://maps.google.com/maps?q=${coordsMatch[1]},${coordsMatch[2]}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-  }
-
-  // 4. Extract place title from place URL (e.g. /maps/place/Hotel+Hilton+Quito/...)
-  const placeMatch = cleanUrl.match(/\/maps\/place\/([^/@?]+)/);
-  if (placeMatch && placeMatch[1]) {
-    const placeName = decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
-    return `https://maps.google.com/maps?q=${encodeURIComponent(placeName)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-  }
-
-  // 5. If cleanUbicacion is a physical address, prefer it for embed search query
-  if (cleanUbicacion) {
-    return `https://maps.google.com/maps?q=${encodeURIComponent(cleanUbicacion)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-  }
-
-  // 6. Fallback if cleanUrl is plain text query
-  if (cleanUrl && !cleanUrl.startsWith('http')) {
-    return `https://maps.google.com/maps?q=${encodeURIComponent(cleanUrl)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-  }
-
-  return `https://maps.google.com/maps?q=${encodeURIComponent(cleanUbicacion || 'Quito, Ecuador')}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-}
 
 function calculateTimeLeft(reservation: Reservation) {
   let createdMs: number;
@@ -2063,9 +2020,9 @@ export default function ClientView({
                 <div className="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="font-bold text-brand-navy1 text-sm">Ubicación</h4>
-                    {activeHotel?.googleMapsUrl && activeHotel.googleMapsUrl.startsWith('http') && (
+                    {hotelPoint(activeHotel) && (
                       <a
-                        href={activeHotel.googleMapsUrl}
+                        href={mapLink(hotelPoint(activeHotel))}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-semibold text-info-600 hover:underline"
@@ -2077,12 +2034,12 @@ export default function ClientView({
                   </div>
                   <div className="min-h-44 flex-1 rounded-xl border border-neutral-200 overflow-hidden relative">
                     {(() => {
-                      const embedSrc = getMapEmbedUrl(activeHotel?.ubicacion || '', activeHotel?.googleMapsUrl);
+                      const embedSrc = mapLink(hotelPoint(activeHotel),true);
                       if (!embedSrc) {
                         return (
                           <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-neutral-50 text-neutral-500">
                             <MapPin className="w-6 h-6 mb-1" />
-                            <p className="text-xs text-center">Sin ubicación configurada</p>
+                            <p className="text-xs text-center">Ubicación exacta pendiente de confirmar</p>
                           </div>
                         );
                       }

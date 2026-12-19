@@ -1,3 +1,5 @@
+import {MapEditor} from "./MapEditor";
+import {extract} from "../mapPoint.mjs";
 import {ClubDesk} from "./ClubDesk";
 import {HotelGuides} from "./Guide";
 /**
@@ -37,44 +39,6 @@ import { Button, Modal, SelectPicker, Badge, PropertySwitcher } from './ui';
 // Aviso común de la plataforma: el tipo se toma del emoji inicial (✅ ⚠️) y el emoji no se muestra
 const notifyToast = (msg: string) => notify.auto(msg);
 
-export function getMapEmbedUrl(ubicacion: string, googleMapsUrl?: string): string {
-  const cleanUrl = googleMapsUrl ? googleMapsUrl.trim() : '';
-  const cleanUbicacion = ubicacion ? ubicacion.trim() : '';
-
-  if (!cleanUrl && !cleanUbicacion) return '';
-
-  // 1. If googleMapsUrl was provided in the creation form, prioritize it directly
-  if (cleanUrl) {
-    // A. Full iframe snippet <iframe src="...">
-    if (cleanUrl.includes('<iframe')) {
-      const match = cleanUrl.match(/src=["']([^"']+)["']/i);
-      if (match && match[1]) {
-        return match[1];
-      }
-    }
-
-    // B. Direct Google Maps Embed URL
-    if (cleanUrl.includes('google.com/maps/embed') || cleanUrl.includes('google.com/maps/p/')) {
-      return cleanUrl;
-    }
-
-    // C. Coordinates inside the URL (e.g. @-0.18065,-78.46783 or ?q=-0.18065,-78.4678)
-    const coordsMatch = cleanUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || cleanUrl.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    if (coordsMatch && coordsMatch[1] && coordsMatch[2]) {
-      return `https://maps.google.com/maps?q=${coordsMatch[1]},${coordsMatch[2]}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-    }
-
-    // D. Any other Google Maps URL/shortlink (maps.app.goo.gl, goo.gl/maps, place link)
-    return `https://maps.google.com/maps?q=${encodeURIComponent(cleanUrl)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-  }
-
-  // 2. Fallback to physical address query if no googleMapsUrl was uploaded
-  if (cleanUbicacion) {
-    return `https://maps.google.com/maps?q=${encodeURIComponent(cleanUbicacion)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-  }
-
-  return '';
-}
 
 interface AdminViewProps {
   hotels: Hotel[];
@@ -497,6 +461,9 @@ export default function AdminView({
   const handleHotelSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingHotel) return;
+    if(editingHotel.googleMapsUrl && !extract(editingHotel.googleMapsUrl)){
+      hotelStepper.goTo(1);notify.warning("Selecciona el marcador exacto o quita el enlace pendiente antes de guardar.");return;
+    }
 
     // Ensure the hotel uses one of the 5 images for its brand logo and cover
     if (editingHotel.imagenes && editingHotel.imagenes.length > 0) {
@@ -634,7 +601,7 @@ export default function AdminView({
       ],
       descripcion: '',
       ubicacion: '',
-      coordenadas: { lat: 19.4273, lng: -99.1676 },
+      coordenadas: null,
       googleMapsUrl: '',
       servicios: ['Wi-Fi de Alta Velocidad', 'Café Filtro', 'Piscina Común'],
       politicas: ['Check-in: A partir de las 15:00', 'Check-out: Hasta las 11:00'],
@@ -669,7 +636,7 @@ export default function AdminView({
       ],
       descripcion: '',
       ubicacion: '',
-      coordenadas: { lat: -1.8312, lng: -78.1834 },
+      coordenadas: null,
       googleMapsUrl: '',
       servicios: ['Agua Caliente', 'Wifi Fibra Óptica', 'Estacionamiento Autónomo'],
       politicas: ['Cuidado e higiene obligatoria del espacio', 'No se permiten ruidos molestos'],
@@ -690,6 +657,9 @@ export default function AdminView({
   const handlePropertySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProperty) return;
+    if(editingProperty.googleMapsUrl && !extract(editingProperty.googleMapsUrl)){
+      propStepper.goTo(2);notify.warning("Selecciona el marcador exacto o quita el enlace pendiente antes de guardar.");return;
+    }
 
     if (editingProperty.detallesInmueble) {
       if (editingProperty.detallesInmueble.habitaciones === undefined || editingProperty.detallesInmueble.habitaciones === null || isNaN(editingProperty.detallesInmueble.habitaciones)) {
@@ -2985,46 +2955,7 @@ export default function AdminView({
                 />
               </div>
 
-              <div className="col-span-2 space-y-1">
-                <label className="text-micro font-semibold text-neutral-500 block">Google Maps URL o Código de Inserción (iframe):</label>
-                <input
-                  type="text"
-                  value={editingHotel.googleMapsUrl || ''}
-                  onChange={(e) => setEditingHotel({ ...editingHotel, googleMapsUrl: e.target.value })}
-                  placeholder="Ej: https://maps.app.goo.gl/... o pega un código <iframe..."
-                  className="w-full text-xs font-mono border border-neutral-200 p-2 rounded-lg focus:outline-none focus:border-teal-500"
-                />
-                <p className="text-micro text-neutral-400 leading-normal">
-                  Puedes pegar el enlace para compartir de la ubicación o el código HTML de inserción de Google Maps.
-                </p>
-
-                <div className="border border-neutral-200 rounded-xl overflow-hidden mt-1.5 bg-neutral-50 h-44 relative shadow-sm">
-                  {(() => {
-                    const embedSrc = getMapEmbedUrl(editingHotel.ubicacion, editingHotel.googleMapsUrl);
-                    if (!embedSrc) {
-                      return (
-                        <div className="flex flex-col items-center justify-center p-4 h-full text-center">
-                          <MapPin className="w-7 h-7 text-neutral-300 mb-1" />
-                          <p className="text-micro text-neutral-400 font-medium ">Escribe una dirección o enlace de Google Maps para previsualizar el mapa</p>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <iframe
-                        title="Vista de Mapa"
-                        width="100%"
-                        height="100%"
-                        style={{ border: 0 }}
-                        src={embedSrc}
-                        allowFullScreen
-                        loading="lazy"
-                        referrerPolicy="no-referrer-when-downgrade"
-                      />
-                    );
-                  })()}
-                </div>
-              </div>
+              <MapEditor hotel={editingHotel} update={setEditingHotel}/>
               </StepPanel>
 
               <StepPanel step={2} current={hotelStepper.step}>
@@ -4195,42 +4126,7 @@ export default function AdminView({
                 />
               </div>
 
-              <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Enlace de Google Maps (URL / Pin):</label>
-                <input
-                  type="text"
-                  placeholder="Ej: https://maps.google.com/... o enlace para compartir"
-                  value={editingProperty.googleMapsUrl || ''}
-                  onChange={(e) => setEditingProperty({ ...editingProperty, googleMapsUrl: e.target.value })}
-                  className="w-full text-xs border border-neutral-200 p-2 rounded-lg focus:outline-none font-mono"
-                />
-                <div className="border border-neutral-200 rounded-xl overflow-hidden mt-1.5 bg-neutral-50 h-36 relative shadow-sm">
-                  {(() => {
-                    const embedSrc = getMapEmbedUrl(editingProperty.ubicacion, editingProperty.googleMapsUrl);
-                    if (!embedSrc) {
-                      return (
-                        <div className="flex flex-col items-center justify-center p-3 h-full text-center">
-                          <MapPin className="w-6 h-6 text-neutral-300 mb-1" />
-                          <p className="text-micro text-neutral-400 font-medium ">Escribe una dirección o enlace de Google Maps para previsualizar el mapa</p>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <iframe
-                        title="Vista de Mapa de la Propiedad"
-                        width="100%"
-                        height="100%"
-                        style={{ border: 0 }}
-                        src={embedSrc}
-                        allowFullScreen
-                        loading="lazy"
-                        referrerPolicy="no-referrer-when-downgrade"
-                      />
-                    );
-                  })()}
-                </div>
-              </div>
+              <MapEditor hotel={editingProperty} update={setEditingProperty}/>
             </div>
 
             {/* 15 COMPREHENSIVE PROPERTY IMAGES SELECTOR SECTION */}

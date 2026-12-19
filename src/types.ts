@@ -36,7 +36,7 @@ export interface Hotel {
   imagenes: string[];
   descripcion: string;
   ubicacion: string;
-  coordenadas: {
+  coordenadas: null | {
     lat: number;
     lng: number;
   };

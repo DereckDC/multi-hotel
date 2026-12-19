@@ -1,3 +1,4 @@
+import {hotelPoint,mapLink} from "./mapPoint.mjs";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -120,8 +121,8 @@ export function mapHotelToDb(hotel: Hotel): any {
     imagenes: hotel.imagenes || [],
     descripcion: hotel.descripcion || '',
     ubicacion: hotel.ubicacion || '',
-    coordenadas: hotel.coordenadas || { lat: 19.4273, lng: -99.1676 },
-    googlemapsurl: hotel.googleMapsUrl || null,
+    coordenadas: hotelPoint(hotel),
+    googlemapsurl: mapLink(hotelPoint(hotel)) || null,
     servicios: hotel.servicios || [],
     politicas: hotel.politicas || [],
     horarios: hotel.horarios || { checkIn: "15:00", checkOut: "12:00" },
@@ -158,7 +159,7 @@ export function mapHotelFromDb(db: any): Hotel {
     imagenes: db.imagenes || [],
     descripcion: db.descripcion || '',
     ubicacion: db.ubicacion || '',
-    coordenadas: db.coordenadas || { lat: 19.4273, lng: -99.1676 },
+    coordenadas: hotelPoint({coordenadas:db.coordenadas,googleMapsUrl:db.googlemapsurl??db.googleMapsUrl}),
     googleMapsUrl: db.googlemapsurl !== undefined ? db.googlemapsurl : (db.googleMapsUrl || ''),
     servicios: db.servicios || [],
     politicas: db.politicas || [],
