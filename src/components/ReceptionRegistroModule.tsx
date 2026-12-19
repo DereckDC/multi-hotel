@@ -174,11 +174,11 @@ export default function ReceptionRegistroModule({
 
   // Formulario en 3 pasos
   const stepper = useFormStepper(3);
-  const walkInSteps = [{ label: 'Huésped' }, { label: isRental ? 'Alquiler' : 'Estadía' }, { label: 'Confirmación' }];
+  const walkInSteps = [{ label: isRental?'Arrendatario':'Huésped' }, { label: isRental ? 'Alquiler' : 'Estadía' }, { label: 'Confirmación' }];
   React.useEffect(() => { stepper.reset(); }, [targetHotelId]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { if (resSuccessMsg) stepper.reset(); }, [resSuccessMsg]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isSaleProperty = isPropertyHotel(receptionistHotel) && !isRental;
+  const isSaleProperty = isPropertyHotel(receptionistHotel) && receptionistHotel?.finalidad==='venta';
 
   const selectedGuest = users.find(u => u.id === selectedGuestId);
   const guestSummary = resType === 'new'
@@ -479,10 +479,10 @@ export default function ReceptionRegistroModule({
               </div>
             ) : (
             <div className="space-y-3 p-3.5 bg-info-50/30 rounded-2xl border border-info-100/40">
-              <p className="text-micro font-bold text-info-500 uppercase tracking-widest leading-none">Habitación & Estadía</p>
+              <p className="text-micro font-bold text-info-500 uppercase tracking-widest leading-none">{isPropertyHotel(receptionistHotel)?'Inmueble y estadía':'Habitación y estadía'}</p>
 
               <div>
-                <label className="text-micro font-bold text-neutral-500 block mb-1">Seleccionar Habitación *</label>
+                <label className="text-micro font-bold text-neutral-500 block mb-1">{isPropertyHotel(receptionistHotel)?'Inmueble':'Seleccionar habitación *'}</label>
                 <SelectPicker label="Seleccionar Habitación"
                   required
                   value={bookRoomId}
@@ -494,7 +494,7 @@ export default function ReceptionRegistroModule({
                     .filter(r => r.hotelId === receptionistHotel?.id)
                     .map(r => (
                       <option key={r.id} value={r.id}>
-                        Hab. {r.numero} - {r.nombre} ({r.estado.toUpperCase()} - ${r.precio}/Noche)
+                        {r.numero?'Hab. '+r.numero+' - ':''}{r.nombre} ({r.estado.toUpperCase()} - ${r.precio}/Noche)
                       </option>
                     ))}
                 </SelectPicker>
@@ -553,7 +553,7 @@ export default function ReceptionRegistroModule({
             {isRental ? (
               <div className="p-3.5 bg-warning-50/50 rounded-2xl border border-warning-200/80 space-y-1.5 text-micro text-neutral-700">
                 <p className="font-bold text-warning-900 uppercase text-micro tracking-wider border-b border-warning-200 pb-1 mb-1.5">Resumen del contrato de alquiler</p>
-                <div className="flex justify-between gap-2"><span>Huésped:</span><span className="font-semibold text-neutral-800 text-right">{guestSummary || '—'}</span></div>
+                <div className="flex justify-between gap-2"><span>Arrendatario:</span><span className="font-semibold text-neutral-800 text-right">{guestSummary || '—'}</span></div>
                 <div className="flex justify-between gap-2"><span>Plazo:</span><span className="font-semibold text-neutral-800">{formatRentalMonths(rentalMonths)}</span></div>
                 <div className="flex justify-between gap-2"><span>Período:</span><span className="font-mono font-semibold text-neutral-800">{bookCheckIn || '—'} → {bookCheckIn ? bookCheckOut : '—'}</span></div>
                 <div className="flex justify-between gap-2"><span>Mensualidad:</span><span className="font-mono font-semibold text-neutral-800">${(rentalBilling?.mensualidad || 0).toFixed(2)} / mes</span></div>

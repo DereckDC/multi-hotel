@@ -44,7 +44,7 @@ import { notify } from './utils/notify';
 import { friendlyError } from './utils/errors';
 import { procesarFacturaDeReserva } from './utils/sriApi';
 import { ownedHotelIds, resolveActiveHotel } from './utils/properties';
-async function requestEmail(flow: 'welcome'|'booking'|'password', target: string) {
+export async function requestEmail(flow: 'welcome'|'booking'|'password', target: string) {
   try {
     const {data:{session}} = await supabase.auth.getSession();
     if (!session) return;

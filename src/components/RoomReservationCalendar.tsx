@@ -584,19 +584,19 @@ export function RoomReservationCalendar({
                     <div className="space-y-1.5 text-xs text-neutral-600">
                       <div className="flex items-center gap-1.5 font-bold text-neutral-800">
                         <User className="w-3.5 h-3.5 text-neutral-500" />
-                        <span className="truncate">{client ? `${client.nombre} ${client.apellido}` : 'Huésped'}</span>
+                        <span className="truncate">{res.reservationType==='alquiler_mensual'?'Arrendatario · ':''}{client ? `${client.nombre} ${client.apellido}` : 'Huésped'}</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-micro text-neutral-500 font-mono">
                         <Clock className="w-3.5 h-3.5 text-neutral-400" />
-                        <span>Estadía de {nights} {nights === 1 ? 'noche' : 'noches'}</span>
+                        <span>{res.reservationType==='alquiler_mensual'?'Arriendo · inmueble completo':'Estadía de '+nights+(nights===1?' noche':' noches')}</span>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-micro font-semibold bg-neutral-50 p-2 rounded-lg border border-neutral-100">
                         <div>
-                          <span className="text-neutral-400 block text-micro uppercase tracking-wider font-bold">Llegada</span>
+                          <span className="text-neutral-400 block text-micro uppercase tracking-wider font-bold">{res.reservationType==='alquiler_mensual'?'Inicio':'Llegada'}</span>
                           <span className="text-success-700 font-mono">{res.fechaEntrada}</span>
                         </div>
                         <div>
-                          <span className="text-neutral-400 block text-micro uppercase tracking-wider font-bold">Salida</span>
+                          <span className="text-neutral-400 block text-micro uppercase tracking-wider font-bold">{res.reservationType==='alquiler_mensual'?'Fin':'Salida'}</span>
                           <span className="text-danger-600 font-mono">{res.fechaSalida}</span>
                         </div>
                       </div>

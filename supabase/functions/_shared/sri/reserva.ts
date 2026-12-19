@@ -19,6 +19,7 @@ export interface ReservaParaFactura {
   noches: number;
   servicios: string[];
   esAlquiler: boolean;
+  deposito?:number;
   /** Precio actual de la propiedad (respaldo para deducir la garantía) */
   precioPropiedad?: number;
   /** "Domo Suite · Hab. 001" */
@@ -48,7 +49,7 @@ export function itemsDeReserva(r: ReservaParaFactura): { items: ItemFactura[]; t
   let garantia = 0;
 
   if (r.esAlquiler) {
-    garantia = rentalMonthly(subtotal, round2(r.impuestos), r.precioPropiedad ?? 0);
+    garantia = r.deposito ?? rentalMonthly(subtotal, round2(r.impuestos), r.precioPropiedad ?? 0);
     lineas.push({ codigo: 'ALQ', descripcion: `Alquiler · primera mensualidad${r.habitacion ? ` · ${r.habitacion}` : ''}`, cantidad: 1, peso: Math.max(0, subtotal - garantia) });
   } else {
     const servicios = (r.servicios || []).map(parseService).filter(s => s.importe > 0);

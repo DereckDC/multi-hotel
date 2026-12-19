@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
   const { data: reservation } = await admin
     .from("reservations")
     .select(
-      "id, hotelid, guestid, created_at, estado, fechaentrada, fechasalida, total",
+      "id, hotelid, guestid, created_at, estado, fechaentrada, fechasalida, total, reservation_type",
     )
     .eq("id", reservationId)
     .maybeSingle();
@@ -133,15 +133,16 @@ Deno.serve(async (req) => {
     return json(409, { error: "La reserva ya no admite avisos" });
   }
 
-  const subject = "Roomia PMS · Nueva reserva pendiente";
+  const monthly=reservation.reservation_type==="alquiler_mensual";
+  const subject = monthly?"Roomia PMS · Arriendo aprobado":"Roomia PMS · Nueva reserva pendiente";
   const text =
-    "Nueva reserva del " +
+    (monthly?"Arriendo aprobado. Inicio ":"Nueva reserva del ") +
     reservation.fechaentrada +
-    " al " +
+    (monthly?" · Fin ":" al ") +
     reservation.fechasalida +
     ". Total USD " +
     Number(reservation.total).toFixed(2) +
-    ". Revisa el panel de reservas.";
+    (monthly?". El arrendatario dispone de 24 horas desde la aprobación para pagar el primer mes y la garantía.":". Revisa el panel de reservas.");
   let sent = 0,
     failed = 0;
   await Promise.all(

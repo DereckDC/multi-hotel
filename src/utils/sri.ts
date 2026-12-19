@@ -24,7 +24,8 @@ export function vistaPreviaFactura(reservation: Reservation, hotel?: Hotel, room
     impuestos: Number(reservation.impuestos) || 0,
     noches: Math.max(1, daysBetween(reservation.fechaEntrada, reservation.fechaSalida) || 1),
     servicios: reservation.serviciosAdicionales || [],
-    esAlquiler: isRentalProperty(hotel),
+    esAlquiler: reservation.reservationType==='alquiler_mensual'||(!reservation.reservationType&&isRentalProperty(hotel)),
+    deposito:reservation.rentalDeposit,
     precioPropiedad: Number(hotel?.detallesInmueble?.precio) || 0,
     habitacion: room ? [room.nombre, room.numero ? `Hab. ${room.numero}` : ''].filter(Boolean).join(' · ') : undefined
   });

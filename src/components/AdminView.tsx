@@ -1,3 +1,4 @@
+import {RentalRequests} from './RentalRequests';
 import {MapEditor} from "./MapEditor";
 import {extract} from "../mapPoint.mjs";
 import {ClubDesk} from "./ClubDesk";
@@ -610,12 +611,7 @@ export default function AdminView({
       redesSociales: {},
       estado: 'activo',
       tipoEstablecimiento: 'hotel',
-      serviciosDetallados: [
-        { id: 'breakfast', nombre: 'Desayuno Premium Orgánico', precio: 15, descripcion: 'Ingredientes de granja locales servidos a la habitación', estado: 'activo', emoji: '🍳' },
-        { id: 'spa', nombre: 'Pase de Acceso Completo al Spa', precio: 25, descripcion: 'Masajes hidrotermales, sauna de vapor seco y toallas aromatizadas', estado: 'activo', emoji: '💆' },
-        { id: 'airport', nombre: 'Traslado Terrestre Aeropuerto-Hotel', precio: 30, descripcion: 'Conductor bilingüe privado en sedán eléctrico de lujo', estado: 'activo', emoji: '🚕' },
-        { id: 'wifi', nombre: 'Pase de Oficina WiFi 6E Ultrawide', precio: 10, descripcion: 'Canales ilimitados dedicados para streaming y co-working', estado: 'activo', emoji: '📶' }
-      ],
+      serviciosDetallados: [],
       propietario: { nombre: '', telefono: '', email: '', documento: '' },
       detallesInmueble: { habitaciones: 1, banos: 1, metrosCuadrados: 40, amueblado: true, tieneEstacionamiento: false }
     });
@@ -657,6 +653,10 @@ export default function AdminView({
   const handlePropertySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProperty) return;
+    const details=editingProperty.detallesInmueble;
+    if(!details||!Number.isFinite(details.precio)||Number(details.precio)<=0||!Number.isInteger(details.capacidad)||Number(details.capacidad)<1){
+      propStepper.goTo(1);notify.warning('Indica el precio y la capacidad máxima de personas.');return;
+    }
     if(editingProperty.googleMapsUrl && !extract(editingProperty.googleMapsUrl)){
       propStepper.goTo(2);notify.warning("Selecciona el marcador exacto o quita el enlace pendiente antes de guardar.");return;
     }
@@ -820,6 +820,7 @@ export default function AdminView({
   };
 
   const refundRows = allowedReservations.filter(res => {
+    if(res.reservationType==='alquiler_mensual')return false;
     // 1. Only show canceled reservations
     if (res.estado !== 'cancelada') return false;
 
@@ -1891,6 +1892,7 @@ export default function AdminView({
       {/* CONTROL DE RESERVAS GENERAL TAB */}
       {adminTab === 'reservations' && (
         <div className="space-y-6 animate-fade-in text-xs">
+          <RentalRequests/>
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="min-w-0">
               <h4 className="text-lg font-bold leading-tight text-brand-navy1">Reservas</h4>
@@ -2100,7 +2102,7 @@ export default function AdminView({
             <div className="min-w-0">
               <h4 className="text-lg font-bold leading-tight text-brand-navy1">Reembolsos y cancelaciones</h4>
               <p className="mt-1 text-sm text-neutral-500">
-                Cancela reservas y calcula el reembolso según los días de anticipación y las políticas del hotel.
+                Los reembolsos por noches dependen de la anticipación y las políticas del alojamiento. Los arriendos mensuales se resuelven por acuerdo con el propietario.
               </p>
             </div>
           </div>
@@ -3845,7 +3847,7 @@ export default function AdminView({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="text-micro font-bold text-neutral-500 block mb-1 ">Precio Comercial de Propiedad (USD):</label>
+                  <label className="text-micro font-bold text-neutral-500 block mb-1 ">{editingProperty.finalidad==='venta'?'Precio de venta':editingProperty.detallesInmueble?.modalidad==='noche'?'Precio por noche':'Renta mensual'} (USD)</label>
                   <div className="relative">
                     <span className="absolute left-3 top-1 text-neutral-400 font-bold text-xs">$</span>
                     <input
@@ -3896,8 +3898,29 @@ export default function AdminView({
                 </div>
               </div>
 
-              {(editingProperty.finalidad || 'alquiler') === 'alquiler' && (
+              <div className="grid gap-3 sm:grid-cols-2 text-sm">
+                <label>Capacidad máxima de personas
+                  <input className="block border rounded-lg p-2 w-full" type="number" min="1" required value={editingProperty.detallesInmueble?.capacidad??''} onChange={e=>setEditingProperty({...editingProperty,detallesInmueble:{...(editingProperty.detallesInmueble||{habitaciones:0,banos:0}),capacidad:Number(e.target.value)||undefined}})}/>
+                </label>
+                {editingProperty.finalidad!=='venta'&&<label>Modalidad de alquiler
+                  <SelectPicker label="Modalidad" className="block border rounded-lg p-2 w-full" value={editingProperty.detallesInmueble?.modalidad??'mes'} onChange={e=>setEditingProperty({...editingProperty,detallesInmueble:{...(editingProperty.detallesInmueble||{habitaciones:0,banos:0}),modalidad:e.target.value==='noche'?'noche':'mes'}})}>
+                    <option value="mes">Por mes</option><option value="noche">Por noche</option>
+                  </SelectPicker>
+                </label>}
+              </div>
+              {editingProperty.finalidad!=='venta' && editingProperty.detallesInmueble?.modalidad!=='noche' && (
                 <div className="pt-1">
+                  <label className="block text-sm mb-3">Garantía reembolsable
+                    <SelectPicker label="Garantía" className="block border rounded-lg w-full p-2" value={editingProperty.detallesInmueble?.garantiaMeses??1} onChange={e=>setEditingProperty({...editingProperty,detallesInmueble:{...editingProperty.detallesInmueble,garantiaMeses:Number(e.target.value)}})}>
+                      {[1,2,3].map(n=><option key={n} value={n}>{n} {n===1?'mes':'meses'} de renta</option>)}
+                    </SelectPicker>
+                  </label>
+                  {isSuper&&<label className="block text-sm mb-3">Cuenta del propietario que aprobará las solicitudes
+                    <SelectPicker label="Propietario" required className="block border rounded-lg w-full p-2" value={editingProperty.ownerId||''} onChange={e=>setEditingProperty({...editingProperty,ownerId:e.target.value})}>
+                      <option value="">Selecciona la cuenta</option>
+                      {users.filter(u=>u.rol==='hotel_admin'||u.rol==='super_admin').map(u=><option key={u.id} value={u.id}>{u.nombre} {u.apellido} · {u.email}</option>)}
+                    </SelectPicker>
+                  </label>}
                   <label className="text-micro font-bold text-neutral-500 block mb-1 ">Tiempo mínimo de alquiler:</label>
                   <SelectPicker label="Tiempo mínimo de alquiler"
                     value={getRentalMinMonths(editingProperty)}
@@ -4522,7 +4545,7 @@ export default function AdminView({
             </div>
 
             {/* SERVICIOS DETALLADOS PARA ALQUILER */}
-            {editingProperty.finalidad !== 'venta' && (
+            {editingProperty.finalidad !== 'venta' && editingProperty.detallesInmueble?.modalidad==='noche' && (
               <div className="space-y-3 bg-neutral-50 p-4 rounded-xl border border-neutral-200 mt-2">
                 <div className="flex justify-between items-center pb-2 border-b border-neutral-200">
                   <span className="text-micro font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">

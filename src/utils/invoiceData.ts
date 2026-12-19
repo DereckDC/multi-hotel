@@ -70,7 +70,7 @@ export function buildInvoiceData(
   room?: Room,
   guest?: User
 ): InvoiceData {
-  const isAlquiler = isRentalProperty(hotel);
+  const isAlquiler = reservation.reservationType==='alquiler_mensual'||(!reservation.reservationType&&isRentalProperty(hotel));
   const subtotal = round2(reservation.subtotal);
   const impuestos = round2(reservation.impuestos);
   const total = round2(reservation.total);
@@ -78,7 +78,7 @@ export function buildInvoiceData(
 
   const lineas: InvoiceLine[] = [];
   let duracion = `${nights} ${nights === 1 ? 'noche' : 'noches'}`;
-  let unidad = room ? `N° ${room.numero} · ${room.nombre}` : 'Habitación';
+  let unidad = room ? `N° ${room.numero} · ${room.nombre}` : reservation.roomId?.startsWith('room-full-')?'Inmueble completo':'Habitación';
   let tipo = room?.tipo || '';
 
   if (isAlquiler) {
@@ -90,7 +90,7 @@ export function buildInvoiceData(
     // El IVA solo grava la mensualidad, así que la mensualidad se deduce del IVA guardado.
     // Si no hay IVA guardado se usa el precio actual de la propiedad o la mitad del subtotal.
     const mensual = rentalMonthly(subtotal, impuestos, Number(hotel?.detallesInmueble?.precio) || 0);
-    const garantia = mensual;
+    const garantia = reservation.rentalDeposit??mensual;
     const renta = round2(Math.max(0, subtotal - garantia));
 
     lineas.push({

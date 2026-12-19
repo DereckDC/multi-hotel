@@ -1,3 +1,5 @@
+import {RentalRequests} from './RentalRequests';
+import {propertyRoom,activeExtras} from '../utils/bookingFlow';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -266,7 +268,8 @@ export default function ReceptionView({
     setRentalMonths(rentalMinMonths);
   }, [targetHotelId, rentalMinMonths]);
 
-  const bookRoomId = isRental && receptionistHotel ? fullPropertyRoomId(receptionistHotel.id) : bookRoomIdRaw;
+  const unit=propertyRoom(receptionistHotel);
+  const bookRoomId = unit && receptionistHotel ? fullPropertyRoomId(receptionistHotel.id) : bookRoomIdRaw;
   const bookCheckOut = isRental ? addMonths(bookCheckIn, Math.max(rentalMonths, rentalMinMonths)) : bookCheckOutRaw;
 
   // Limpiar fechas de check-in / check-out cuando cambie de habitación o de hotel
@@ -285,23 +288,7 @@ export default function ReceptionView({
   const rentalIvaAdded = receptionistHotel?.detallesInmueble?.adicionarIva !== undefined
     ? receptionistHotel.detallesInmueble.adicionarIva !== false
     : receptionistHotel?.adicionarIva !== false;
-  const selectedRoom: Room | undefined = isRental && receptionistHotel
-    ? {
-        id: bookRoomId,
-        hotelId: receptionistHotel.id,
-        numero: 'Full',
-        nombre: receptionistHotel.nombre,
-        descripcion: receptionistHotel.descripcion,
-        precio: receptionistHotel.detallesInmueble?.precio || 0,
-        capacidad: (receptionistHotel.detallesInmueble?.habitaciones || 1) * 2,
-        camas: receptionistHotel.detallesInmueble?.habitaciones || 1,
-        tipo: 'Suite',
-        imagenes: receptionistHotel.imagenes || [],
-        servicios: receptionistHotel.servicios || [],
-        estado: 'disponible',
-        adicionarIva: rentalIvaAdded
-      }
-    : rooms.find(r => r.id === bookRoomId);
+  const selectedRoom: Room | undefined = unit ?? rooms.find(r => r.id === bookRoomId);
 
   let nights = 1;
   if (bookCheckIn && bookCheckOut) {
@@ -311,8 +298,8 @@ export default function ReceptionView({
   }
 
   const getWalkInServicesTotal = () => {
-    if (!receptionistHotel) return 0;
-    const detailedServices = receptionistHotel.serviciosDetallados || [];
+    if (!receptionistHotel||isRental) return 0;
+    const detailedServices = activeExtras(receptionistHotel,receptionistHotel.serviciosDetallados);
     let sum = 0;
     walkInSelectedServices.forEach(srvId => {
       const srv = detailedServices.find(s => s.id === srvId);
@@ -406,7 +393,7 @@ export default function ReceptionView({
   }
 
   // Alquiler: al inicio se cobra la primera mensualidad + depósito de garantía (igual que en el portal)
-  const rentalBilling = isRental && selectedRoom ? rentalPricing(selectedRoom.precio, rentalIvaAdded) : null;
+  const rentalBilling = isRental && selectedRoom ? rentalPricing(selectedRoom.precio, rentalIvaAdded,receptionistHotel?.detallesInmueble?.garantiaMeses) : null;
   if (rentalBilling) {
     calculatedSubtotal = parseFloat(rentalBilling.subtotal.toFixed(2));
     calculatedImpuestos = parseFloat(rentalBilling.tax.toFixed(2));
@@ -427,6 +414,7 @@ export default function ReceptionView({
       return;
     }
 
+    if (['casa','departamento'].includes(receptionistHotel.tipoEstablecimiento||'')&&!unit){notify.warning('Completa precio y capacidad antes de continuar.');return;}
     if (isRental) {
       if (!bookCheckIn) {
         notify.warning('Selecciona la fecha de inicio del alquiler.');
@@ -532,7 +520,7 @@ export default function ReceptionView({
 
     const generatedResId = 'RES-' + Math.floor(10000 + Math.random() * 90000);
 
-    const detailedList = receptionistHotel.serviciosDetallados || [];
+    const detailedList = activeExtras(receptionistHotel,receptionistHotel.serviciosDetallados);
     const mappedServices = (isRental ? [] : walkInSelectedServices).map(srvId => {
       const srv = detailedList.find(s => s.id === srvId);
       if (srv) {
@@ -572,7 +560,7 @@ export default function ReceptionView({
         return;
       }
 
-      if (bookStatus === 'ocupada' && !isRental) {
+      if (bookStatus === 'ocupada' && !unit) {
         onUpdateRoomStatus(bookRoomId, 'ocupado');
       }
 
@@ -741,9 +729,10 @@ export default function ReceptionView({
       </div>
 
       {/* RENDER ACTIVE MODULES CONDITIONALLY */}
+      {(activeTab==='checkin'||(isRental&&activeTab==='registro'))&&targetHotelId&&<RentalRequests hotelId={targetHotelId}/>}
       {activeTab === 'checkin' && (
         <ReceptionCheckInModule
-          rooms={rooms}
+          rooms={unit?[unit]:rooms}
           reservations={reservations}
           users={users}
           targetHotelId={targetHotelId}
@@ -774,11 +763,12 @@ export default function ReceptionView({
         />
       )}
 
-      {activeTab === 'registro' && (
+      {activeTab==='registro'&&isRental&&<p className="rounded-xl bg-white p-4">El arrendatario debe solicitar el inmueble desde el catálogo. Tras la aprobación del propietario, registra aquí el pago completo verificado.</p>}
+      {activeTab === 'registro' && !isRental && (
         <ReceptionRegistroModule
           externalBlocks={externalBlocks}
           hotels={hotels}
-          rooms={rooms}
+          rooms={unit?[unit]:rooms}
           reservations={reservations}
           users={users}
           activeUser={activeUser}
@@ -830,7 +820,7 @@ export default function ReceptionView({
 
       {activeTab === 'incidencias' && (
         <ReceptionIncidenciasModule
-          rooms={rooms}
+          rooms={unit?[unit]:rooms}
           receptionistHotel={receptionistHotel}
           incidentRoomId={incidentRoomId}
           setIncidentRoomId={setIncidentRoomId}

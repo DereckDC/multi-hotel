@@ -242,9 +242,9 @@ export default function ReceptionCheckInModule({
                 <div>
                   <span className="text-micro font-mono bg-neutral-100 px-1.5 py-0.5 rounded-lg text-neutral-500 uppercase font-bold">{scannedResult.id}</span>
                   <h4 className="font-bold text-neutral-900 text-sm mt-1">
-                    Huésped: {users.find(u => u.id === scannedResult.guestId)?.nombre} {users.find(u => u.id === scannedResult.guestId)?.apellido}
+                    {scannedResult.reservationType==='alquiler_mensual'?'Arrendatario':'Huésped'}: {users.find(u => u.id === scannedResult.guestId)?.nombre} {users.find(u => u.id === scannedResult.guestId)?.apellido}
                   </h4>
-                  <p className="text-micro text-neutral-400 font-medium">Asignación: Cuarto {rooms.find(r => r.id === scannedResult.roomId)?.numero} • {rooms.find(r => r.id === scannedResult.roomId)?.nombre}</p>
+                  <p className="text-micro text-neutral-400 font-medium">{scannedResult.roomId?.startsWith('room-full-')?'Inmueble':'Cuarto'} {rooms.find(r => r.id === scannedResult.roomId)?.numero} • {rooms.find(r => r.id === scannedResult.roomId)?.nombre}</p>
                 </div>
               </div>
               
@@ -383,7 +383,8 @@ export default function ReceptionCheckInModule({
                 </Button>
               )}
 
-              {scannedResult.estado === 'pendiente' && (
+              {scannedResult.estado==='pendiente'&&scannedResult.reservationType==='alquiler_mensual'&&<p>Registra el pago inicial completo en Solicitudes de arriendo.</p>}
+              {scannedResult.estado === 'pendiente' && scannedResult.reservationType!=='alquiler_mensual' && (
                 <div className="w-full space-y-3">
                   <div className="bg-warning-50 border border-warning-200 text-warning-800 p-3 rounded-xl text-micro leading-relaxed">
                     ⚠️ **Transacción en Estado Pendiente de Pago**: Elija una opción para registrar el pago inicial y pasar la reserva a estado <strong>Reservada</strong>.
@@ -564,7 +565,7 @@ export default function ReceptionCheckInModule({
                         <span className="text-micro font-mono text-neutral-400">Habit. {room?.numero}</span>
                       </div>
                       <p className="text-xs font-semibold text-neutral-700">{guest?.nombre} {guest?.apellido}</p>
-                      <p className="text-micro text-neutral-400">Ingreso: {res.fechaEntrada} a {res.fechaSalida}</p>
+                      <p className="text-micro text-neutral-400">{res.reservationType==='alquiler_mensual'?'Inicio':'Ingreso'} {res.fechaEntrada} · Fin {res.fechaSalida}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">

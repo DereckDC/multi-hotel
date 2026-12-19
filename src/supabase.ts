@@ -360,6 +360,7 @@ export function mapReservationFromDb(db: any): Reservation {
       ? db.fecharegistro
       : (db.fechaRegistro || (createdAtIso ? createdAtIso.split('T')[0] : new Date().toISOString().split('T')[0])),
     fechaRegistroTimestamp: db.fechaRegistroTimestamp || createdAtIso,
+    rentalDeposit: db.rental_deposit == null ? undefined : Number(db.rental_deposit),
     reservationType: db.reservation_type || 'hospedaje'
   } as any;
 }

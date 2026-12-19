@@ -185,7 +185,7 @@ type Comprobante = {
 
 async function cargarReserva(id: string) {
   const { data: r } = await admin.from("reservations")
-    .select("id, hotelid, roomid, guestid, total, subtotal, impuestos, noches, serviciosadicionales, estado")
+    .select("id, hotelid, roomid, guestid, total, subtotal, impuestos, noches, serviciosadicionales, estado, reservation_type, rental_deposit")
     .eq("id", id).maybeSingle();
   if (!r) throw new HttpError(404, "No encontramos la reserva.");
   const [{ data: hotel }, { data: room }, { data: guest }] = await Promise.all([
@@ -194,7 +194,7 @@ async function cargarReserva(id: string) {
     admin.from("users").select("nombre, apellido, documento, email, telefono").eq("id", r.guestid).maybeSingle(),
   ]);
   const contacto = (hotel?.contacto ?? {}) as Record<string, unknown>;
-  const esAlquiler = ["casa", "departamento"].includes(String(hotel?.tipoestablecimiento ?? "")) && contacto.finalidad === "alquiler";
+  const esAlquiler = r.reservation_type==="alquiler_mensual";
   const { data: detalles } = esAlquiler
     ? await admin.from("property_details").select("price").eq("hotel_id", r.hotelid).maybeSingle()
     : { data: null };
@@ -206,6 +206,7 @@ async function cargarReserva(id: string) {
     noches: Number(r.noches),
     servicios: (r.serviciosadicionales ?? []) as string[],
     esAlquiler,
+    deposito:r.rental_deposit==null?undefined:Number(r.rental_deposit),
     precioPropiedad: Number((detalles as { price?: number } | null)?.price) || 0,
     habitacion: room ? [room.nombre, room.numero ? `Hab. ${room.numero}` : ""].filter(Boolean).join(" · ") : undefined,
   });

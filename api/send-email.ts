@@ -35,6 +35,8 @@ async function userMail(req: VercelRequest) {
   if (!response.ok) return null;
   const row = await response.json();
   if (!row || row.limited) return row;
+  if(flow==='booking'&&row.monthly)return {to:row.to,subject:'Roomia PMS · Estado de tu arriendo',
+    text:'Arriendo '+(row.state==='pendiente'?'aprobado, pendiente de pago':row.state)+'. Inicio '+row.arrival+'. Fin '+row.departure+'. Primer mes y garantía reembolsable USD '+Number(row.total).toFixed(2)+(row.state==='pendiente'?'. Tienes 24 horas desde la aprobación para pagar por Payphone o en recepción. Consulta el vencimiento en Mis reservas.':'. Consulta los detalles en Mis reservas.')};
   if (flow==='booking') return {to:row.to,subject:'Roomia PMS · Estado de tu reserva',
     text:'Reserva '+row.state+' del '+row.arrival+' al '+row.departure+'. Total USD '+Number(row.total).toFixed(2)+'. Consulta los detalles en Mis reservas.'};
   return flow==='welcome'

@@ -187,6 +187,7 @@ export interface SeoHotel {
   estado?: string | null;
   tipo?: string | null;
   finalidad?: string | null;
+  capacidad?:string; modalidad?:string; owner_id?:string;
   precio?: number | string | null;
 }
 
@@ -213,7 +214,7 @@ function hotelFacts(hotel: SeoHotel, rooms: SeoRoom[]) {
   const roomPrices = rooms.map(r => Number(r.precio)).filter(n => n > 0);
   let priceText = '';
   if (property && propPrice > 0) {
-    priceText = hotel.finalidad === 'venta' ? `En venta por ${money(propPrice)} USD` : `Alquiler desde ${money(propPrice)} USD al mes`;
+    priceText = hotel.finalidad === 'venta' ? `En venta por ${money(propPrice)} USD` : `Alquiler desde ${money(propPrice)} USD ${hotel.modalidad==='noche'?'por noche':'al mes'}`;
   } else if (roomPrices.length) {
     priceText = `Desde ${money(Math.min(...roomPrices))} USD por noche`;
   }
@@ -377,7 +378,8 @@ async function supabaseGet<T>(query: string): Promise<T> {
   throw new Error(lastError);
 }
 
-const HOTEL_FIELDS = 'id,nombre,descripcion,ubicacion,ciudad,provincia,estado,tipo:contacto->>tipoEstablecimiento,finalidad:contacto->>finalidad,precio:contacto->detallesInmueble->>precio';
+const HOTEL_FIELDS = 'id,nombre,descripcion,ubicacion,ciudad,provincia,estado,tipo:contacto->>tipoEstablecimiento,finalidad:contacto->>finalidad,precio:contacto->detallesInmueble->>precio,owner_id,capacidad:contacto->detallesInmueble->>capacidad,modalidad:contacto->detallesInmueble->>modalidad';
+const visibleHotel=(h:SeoHotel)=>!isPropertyType(h.tipo)||(Number(h.precio)>0&&Number(h.capacidad)>0&&(h.finalidad==='venta'||h.modalidad==='noche'||!!h.owner_id));
 
 async function loadIndexHtml(): Promise<string> {
   try {
@@ -394,7 +396,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('X-Roomia-Seo', 'bot');
   try {
     if (req.query.kind === 'sitemap') {
-      const hotels = await supabaseGet<SeoHotel[]>(`hotels?select=${HOTEL_FIELDS}`);
+      const hotels = (await supabaseGet<SeoHotel[]>(`hotels?select=${HOTEL_FIELDS}`)).filter(visibleHotel);
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       return res.status(200).send(renderSitemap(hotels, new Date().toISOString().slice(0, 10)));
@@ -406,7 +408,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=86400');
 
-    const hotels = await supabaseGet<SeoHotel[]>(`hotels?select=${HOTEL_FIELDS}`);
+    const hotels = (await supabaseGet<SeoHotel[]>(`hotels?select=${HOTEL_FIELDS}`)).filter(visibleHotel);
     if (!slug) return res.status(200).send(injectPage(indexHtml, renderHomePage(hotels)));
 
     const hotel = hotels.find(h => slugify(h.nombre) === slug.toLowerCase());

@@ -84,6 +84,9 @@ export interface Hotel {
     tieneEstacionamiento?: boolean;
     precio?: number; // Precio mensual de alquiler o valor de venta
     adicionarIva?: boolean; // If false, the property price already includes IVA
+    garantiaMeses?: number;
+    modalidad?: 'mes' | 'noche';
+    capacidad?: number;
     minimoMesesAlquiler?: number; // Plazo mínimo de alquiler que fija el dueño (meses). Por defecto 3
   };
 }
@@ -115,7 +118,7 @@ export interface Room {
   precio: number;
   capacidad: number;
   camas: number;
-  tipo: 'Estándar' | 'Doble' | 'Triple' | 'Suite' | 'Suite Presidencial';
+  tipo: 'Estándar' | 'Doble' | 'Triple' | 'Suite' | 'Suite Presidencial' | 'Inmueble completo';
   imagenes: string[];
   servicios: string[];
   estado: RoomStatus;
@@ -146,6 +149,7 @@ export interface Reservation {
   fechaCambio?: string;   // Fecha de modificación
   cambiadoPorId?: string; // ID del staff
   eliminadaPorCliente?: boolean; // Si el cliente eliminó la reserva de su historial
+  rentalDeposit?: number;
   reservationType?: 'hospedaje' | 'alquiler_mensual' | 'venta';
   montoPagado?: number;
   montoPendiente?: number;

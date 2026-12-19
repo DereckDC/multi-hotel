@@ -1,3 +1,4 @@
+import { monthly } from './bookingFlow.ts';
 import { IVA_RATE, round2, splitIncludedIva } from './tax.ts';
 /**
  * Alquiler de inmuebles completos (casas y departamentos): plazo mínimo que fija el dueño
@@ -15,14 +16,14 @@ const RENTAL_DURATIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36];
 interface RentalHotelLike {
   tipoEstablecimiento?: string;
   finalidad?: string;
-  detallesInmueble?: { minimoMesesAlquiler?: number } | null;
+  detallesInmueble?: { modalidad?: string; minimoMesesAlquiler?: number } | null;
 }
 
 export const isPropertyHotel = (h?: RentalHotelLike | null): boolean =>
   !!h && (h.tipoEstablecimiento === 'casa' || h.tipoEstablecimiento === 'departamento');
 
 export const isRentalProperty = (h?: RentalHotelLike | null): boolean =>
-  isPropertyHotel(h) && h!.finalidad === 'alquiler';
+  monthly(h);
 
 /** Plazo mínimo de alquiler de la propiedad, en meses (3 si el dueño no lo definió). */
 export function getRentalMinMonths(h?: RentalHotelLike | null): number {
@@ -62,10 +63,10 @@ export function addMonths(ymd: string, months: number): string {
 
 /**
  * Importe a pagar al iniciar el alquiler: primera mensualidad + depósito de garantía
- * (una mensualidad, reembolsable). El IVA solo aplica a la mensualidad.
+ * (de una a tres mensualidades, reembolsable). El IVA solo aplica a la mensualidad.
  */
-export function rentalPricing(monthlyPrice: number, addIva: boolean) {
-  const garantia = monthlyPrice;
+export function rentalPricing(monthlyPrice: number, addIva: boolean, depositMonths=1) {
+  const garantia = round2(monthlyPrice*depositMonths);
   if (!addIva) {
     // La mensualidad ya incluye el IVA
     const { base, iva } = splitIncludedIva(monthlyPrice);
@@ -73,5 +74,5 @@ export function rentalPricing(monthlyPrice: number, addIva: boolean) {
   }
   const sub = monthlyPrice + garantia;
   const tax = round2(monthlyPrice * IVA_RATE);
-  return { mensualidad: monthlyPrice, garantia, subtotal: sub, tax, total: sub + tax };
+  return { mensualidad: monthlyPrice, garantia, subtotal: sub, tax, total: round2(sub + tax) };
 }

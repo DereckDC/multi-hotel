@@ -1,3 +1,5 @@
+import {RentalRequests} from './RentalRequests';
+import {monthly,activeExtras,propertyRoom} from "../utils/bookingFlow";
 import {hotelPoint,mapLink} from "../mapPoint.mjs";
 import { TourismNetwork } from './TourismNetwork';
 import {MapsReviews} from "./MapsReviews";
@@ -21,7 +23,7 @@ import { RoomReservationCalendar } from './RoomReservationCalendar';
 import { CompactBookingCalendar } from './CompactBookingCalendar';
 import { Pager, totalPagesOf } from './Pager';
 import { onImageError } from '../utils/images';
-import { addMonths, formatRentalMonths, getRentalMinMonths, rentalDurationOptions } from '../utils/rental';
+import { rentalPricing, addMonths, formatRentalMonths, getRentalMinMonths, rentalDurationOptions } from '../utils/rental';
 import { supabase } from '../supabase';
 import { isNativeApp } from '../utils/platform';
 import { notify } from '../utils/notify';
@@ -51,6 +53,7 @@ const onlinePaymentOptions = (res: Reservation): { kind: OnlinePaymentKind; labe
   const pagado = res.montoPagado ?? 0;
   if (res.total <= 0) return [];
   if (res.estado === 'pendiente' && pagado <= 0) {
+    if(res.reservationType==='alquiler_mensual')return [{kind:'reserva_total',label:'Pagar primer mes y garantía',amount:res.total}];
     return [
       { kind: 'reserva_abono', label: 'Pagar abono 20%', amount: Math.round(res.total * 20) / 100 },
       { kind: 'reserva_total', label: 'Pagar total', amount: res.total }
@@ -149,12 +152,7 @@ interface ClientViewProps {
   isLoading?: boolean;
 }
 
-const ADDITIONAL_SERVICES = [
-  { id: 'breakfast', name: 'Desayuno Premium Orgánico', price: 15, desc: 'Ingredientes de granja locales servidos a la habitación', emoji: '🍳' },
-  { id: 'spa', name: 'Pase de Acceso Completo al Spa', price: 25, desc: 'Masajes hidrotermales, sauna de vapor seco y toallas aromatizadas', emoji: '💆' },
-  { id: 'airport', name: 'Traslado Terrestre Aeropuerto-Hotel', price: 30, desc: 'Conductor bilingüe privado en sedán eléctrico de lujo', emoji: '🚕' },
-  { id: 'wifi', name: 'Pase de Oficina WiFi 6E Ultrawide', price: 10, desc: 'Canales ilimitados dedicados para streaming y co-working', emoji: '📶' }
-];
+
 
 export default function ClientView({
   hotels,
@@ -349,7 +347,7 @@ export default function ClientView({
 
     if (bookingRoom) {
       const bHotel = hotels.find(h => h.id === bookingRoom.hotelId);
-      const isAlquiler = bHotel && (bHotel.tipoEstablecimiento === 'casa' || bHotel.tipoEstablecimiento === 'departamento') && bHotel.finalidad === 'alquiler';
+      const isAlquiler = monthly(bHotel);
       if (isAlquiler) {
         return addMonths(checkInDate, getRentalMinMonths(bHotel));
       }
@@ -372,7 +370,13 @@ export default function ClientView({
   const [checkInDate, setCheckInDate] = useState<string>('');
   const [checkOutDate, setCheckOutDate] = useState<string>('');
   const [rentalMonths, setRentalMonths] = useState<number>(3);
-  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [chosenExtras, setSelectedServices] = useState<string[]>([]);
+  const listing=hotels.find(h=>h.id===bookingRoom?.hotelId);
+  const monthlyBooking=monthly(listing);
+  const availableServices=activeExtras(listing,listing?.serviciosDetallados);
+  const hasExtras=availableServices.length>0;
+  React.useEffect(()=>{if(!hasExtras&&bookingStep===2)setBookingStep(3)},[hasExtras,bookingStep]);
+  const selectedServices=chosenExtras.filter(id=>availableServices.some(s=>s.id===id));
   const [servicePeopleCount, setServicePeopleCount] = useState<Record<string, number>>({});
   const [bookingNote, setBookingNote] = useState('');
   const [bookingSuccess, setBookingSuccess] = useState(false);
@@ -399,7 +403,7 @@ export default function ClientView({
   React.useEffect(() => {
     if (bookingRoom) {
       const bHotel = hotels.find(h => h.id === bookingRoom.hotelId);
-      const isAlquiler = bHotel && (bHotel.tipoEstablecimiento === 'casa' || bHotel.tipoEstablecimiento === 'departamento') && bHotel.finalidad === 'alquiler';
+      const isAlquiler = monthly(bHotel);
       if (isAlquiler) {
         const today = getTodayString(0);
         const minMonths = getRentalMinMonths(bHotel);
@@ -431,7 +435,7 @@ export default function ClientView({
         try { sessionStorage.removeItem(BOOKING_DRAFT_KEY); } catch { /* nada */ }
         return;
       }
-      const room = rooms.find(r => r.id === draft!.roomId);
+      const room = rooms.find(r => r.id === draft!.roomId) ?? propertyRoom(hotels.find(h=>'room-full-'+h.id===draft!.roomId));
       if (!room) return; // las habitaciones aún se están cargando: se reintenta cuando lleguen
       try { sessionStorage.removeItem(BOOKING_DRAFT_KEY); } catch { /* nada */ }
       bookingDraftRef.current = { ...draft, hotelId: room.hotelId, stage: 'hotel' };
@@ -442,12 +446,12 @@ export default function ClientView({
       setSelectedHotelId(d.hotelId);
       return;
     }
-    const room = rooms.find(r => r.id === d.roomId);
+    const room = rooms.find(r => r.id === d.roomId) ?? propertyRoom(hotels.find(h=>'room-full-'+h.id===d.roomId));
     if (!room) { bookingDraftRef.current = null; return; }
     d.stage = 'room';
-    setActiveTab('explore');
+    setActiveTab(room.id.startsWith('room-full-')?'properties':'explore');
     setBookingRoom(room);
-  }, [activeUser.id, rooms, selectedHotelId]);
+  }, [activeUser.id, rooms, hotels, selectedHotelId]);
 
   React.useEffect(() => {
     const d = bookingDraftRef.current;
@@ -466,7 +470,7 @@ export default function ClientView({
   React.useEffect(() => {
     if (bookingRoom) {
       const bHotel = hotels.find(h => h.id === bookingRoom.hotelId);
-      const isAlquiler = bHotel && (bHotel.tipoEstablecimiento === 'casa' || bHotel.tipoEstablecimiento === 'departamento') && bHotel.finalidad === 'alquiler';
+      const isAlquiler = monthly(bHotel);
       if (isAlquiler && checkInDate) {
         setCheckOutDate(getDateAfterNMonths(checkInDate, rentalMonths));
       }
@@ -481,7 +485,12 @@ export default function ClientView({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Helper getters
-    const activeHotel = hotels.find(h => h.id === selectedHotelId);
+  function visibleListing(h:Hotel){
+    if(!['casa','departamento'].includes(h.tipoEstablecimiento||''))return true;
+    const d=h.detallesInmueble;
+    return Number.isInteger(d?.capacidad)&&Number(d?.capacidad)>0&&Number(d?.precio)>0&&(!monthly(h)||!!h.ownerId);
+  }
+  const activeHotel = hotels.find(h => h.id === selectedHotelId&&visibleListing(h));
 
   // Establecimientos cuyo anfitrión tiene el plan suspendido: se ven, pero no reciben reservas
   const [blockedHotels, setBlockedHotels] = useState<string[]>([]);
@@ -498,7 +507,7 @@ export default function ClientView({
       return h.detallesInmueble.precio;
     }
     const hotelRooms = rooms.filter(r => r.hotelId === h.id);
-    return hotelRooms.length > 0 ? Math.min(...hotelRooms.map(r => r.precio)) : 150;
+    return hotelRooms.length > 0 ? Math.min(...hotelRooms.map(r => r.precio)) : 0;
   };
 
   const filteredHotels = hotels
@@ -549,7 +558,7 @@ export default function ClientView({
       return sortOrder === 'asc' ? priceA - priceB : priceB - priceA;
     });
 
-  const filteredProperties = hotels
+  const filteredProperties = hotels.filter(visibleListing)
     .filter(h => {
       if (h.estado && h.estado !== 'activo') return false;
       // Explora Propiedades should return casas & departamentos
@@ -581,7 +590,7 @@ export default function ClientView({
       // Beds filter
       if (bedsFilter !== 'todos') {
         const targetBeds = parseInt(bedsFilter, 10);
-        const bedsCount = h.detallesInmueble?.habitaciones || 1;
+        const bedsCount = h.detallesInmueble?.habitaciones ?? 0;
         if (bedsFilter === '4') {
           if (bedsCount < 4) return false;
         } else {
@@ -779,12 +788,6 @@ export default function ClientView({
         const count = servicePeopleCount[srvId] || 1;
         const isPerDay = srv.tipoCobro === 'por_dia';
         sum += isPerDay ? srv.precio * count * nNights : srv.precio * count;
-      } else {
-        const fallback = ADDITIONAL_SERVICES.find(s => s.id === srvId);
-        if (fallback) {
-          const count = servicePeopleCount[srvId] || 1;
-          sum += fallback.price * count;
-        }
       }
     });
     return sum;
@@ -793,39 +796,14 @@ export default function ClientView({
   const getBookingTotal = (roomPrice: number) => {
     if (bookingRoom) {
       const bHotel = hotels.find(h => h.id === bookingRoom.hotelId);
-      const isAlquiler = bHotel && (bHotel.tipoEstablecimiento === 'casa' || bHotel.tipoEstablecimiento === 'departamento') && bHotel.finalidad === 'alquiler';
+      const isAlquiler = monthly(bHotel);
       if (isAlquiler) {
         const isIvaAdded = bHotel.detallesInmueble?.adicionarIva !== undefined 
           ? bHotel.detallesInmueble.adicionarIva !== false 
           : (bHotel.adicionarIva !== undefined 
               ? bHotel.adicionarIva !== false 
               : bookingRoom.adicionarIva !== false);
-        if (!isIvaAdded) {
-          // El precio ya incluye el IVA: se separa la base y el IVA (base + IVA = precio)
-          const { base: rentExcludingIva, iva: rentIva } = splitIncludedIva(roomPrice);
-          const garantia = roomPrice;
-          return {
-            subtotal: rentExcludingIva + garantia,
-            tax: rentIva,
-            total: roomPrice + garantia,
-            isAlquiler: true,
-            garantia: garantia,
-            mensualidad: roomPrice
-          };
-        } else {
-          const rentOneMonth = roomPrice;
-          const garantia = roomPrice;
-          const sub = rentOneMonth + garantia;
-          const tax = addIva(rentOneMonth).iva;
-          return {
-            subtotal: sub,
-            tax: tax,
-            total: sub + tax,
-            isAlquiler: true,
-            garantia: garantia,
-            mensualidad: rentOneMonth
-          };
-        }
+        return {...rentalPricing(roomPrice,isIvaAdded,bHotel.detallesInmueble?.garantiaMeses),isAlquiler:true};
       }
     }
 
@@ -846,7 +824,7 @@ export default function ClientView({
         subtotal: roomSubtotalExcludingIva + servicesSub,
         tax: roomIva,
         total: rawSub + servicesSub,
-        isAlquiler: false
+        mensualidad:0,garantia:0,isAlquiler: false
       };
     } else {
       const sub = rawSub + servicesSub;
@@ -855,7 +833,7 @@ export default function ClientView({
         subtotal: sub,
         tax: tax,
         total: sub + tax,
-        isAlquiler: false
+        mensualidad:0,garantia:0,isAlquiler: false
       };
     }
   };
@@ -890,29 +868,29 @@ export default function ClientView({
     }
 
     if (!checkInDate || !checkOutDate) {
-      setBookingError("Selecciona las fechas de check-in y check-out.");
+      setBookingError("Selecciona las fechas de inicio y fin.");
       return;
     }
 
     // Validate that date selected is today or future
     const todayStr = getTodayString(0);
     if (checkInDate < todayStr) {
-      setBookingError("La fecha de check-in no puede ser anterior al día de hoy. Selecciona una fecha válida.");
+      setBookingError("La fecha de inicio no puede ser anterior al día de hoy. Selecciona una fecha válida.");
       return;
     }
 
     if (checkOutDate <= checkInDate) {
-      setBookingError("La fecha de check-out debe ser posterior a la fecha de entrada.");
+      setBookingError("La fecha de fin debe ser posterior a la de inicio.");
       return;
     }
 
     // Alquiler 3-months limit validation
     const bHotelForVal = hotels.find(h => h.id === bookingRoom.hotelId);
-    const isAlquilerForVal = bHotelForVal && (bHotelForVal.tipoEstablecimiento === 'casa' || bHotelForVal.tipoEstablecimiento === 'departamento') && bHotelForVal.finalidad === 'alquiler';
+    const isAlquilerForVal = monthly(bHotelForVal);
     if (isAlquilerForVal) {
-      const months = getMonthsCount(checkInDate, checkOutDate);
+      const months = rentalMonths;
       const minMonths = getRentalMinMonths(bHotelForVal);
-      if (months < minMonths - 0.1) {
+      if (months < minMonths || checkOutDate!==addMonths(checkInDate,months)) {
         setBookingError(`El período de alquiler para este inmueble debe ser de mínimo ${formatRentalMonths(minMonths)}.`);
         return;
       }
@@ -930,13 +908,19 @@ export default function ClientView({
     );
 
     if (hasOverlap) {
-      setBookingError("La habitación ya está reservada u ocupada en las fechas seleccionadas. Elige un rango de fechas diferente.");
+      setBookingError("El alojamiento ya está reservado u ocupado en las fechas seleccionadas. Elige un rango de fechas diferente.");
       return;
     }
 
     setBookingError(null);
 
     const pricing = getBookingTotal(bookingRoom.precio);
+    if(isAlquilerForVal){
+      const d=bHotelForVal.detallesInmueble;
+      const {error}=await supabase.rpc('rental_action',{action:'request',item:bHotelForVal.id,start_day:checkInDate,duration:rentalMonths,detail:bookingNote,expected:{rent:bookingRoom.precio,deposit:d?.garantiaMeses??1,minimum:getRentalMinMonths(bHotelForVal),iva:(d?.adicionarIva??bHotelForVal.adicionarIva)!==false}});
+      if(error){setBookingError(error.code==='23505'?'Ya tienes una solicitud para estas fechas.':error.message);return;}
+      setBookingRoom(null);setSelectedHotelId(null);setBookingNote('');setBookingError(null);setActiveTab('reservations');return;
+    }
     const resId = `RES-${Math.floor(10000 + Math.random() * 90000)}`;
     const qrCode = `ROOMIA-${resId}-${bookingRoom.hotelId}-${bookingRoom.id}`;
 
@@ -952,12 +936,6 @@ export default function ClientView({
         const total = isPerDay ? srv.precio * count * nNights : srv.precio * count;
         const cobroDetail = isPerDay ? `${count} pers x ${nNights} ${nNights === 1 ? 'día' : 'días'}` : `${count} pers`;
         return `${srv.nombre} (${cobroDetail} - $${total.toFixed(2)})`;
-      }
-      const fallback = ADDITIONAL_SERVICES.find(s => s.id === srvId);
-      if (fallback) {
-        const count = servicePeopleCount[srvId] || 1;
-        const total = fallback.price * count;
-        return `${fallback.name} (${count} pers - $${total})`;
       }
       return srvId;
     });
@@ -1217,7 +1195,7 @@ export default function ClientView({
                       const isPropiedad = hotel.tipoEstablecimiento === 'casa' || hotel.tipoEstablecimiento === 'departamento';
                       const displayPrice = isPropiedad && hotel.detallesInmueble?.precio
                         ? hotel.detallesInmueble.precio
-                        : (hotelRooms.length > 0 ? Math.min(...hotelRooms.map(r => r.precio)) : 150);
+                        : (hotelRooms.length > 0 ? Math.min(...hotelRooms.map(r => r.precio)) : 0);
                       const hotelReviews = reviews.filter(r => r.hotelId === hotel.id);
                       const isHotelOrAlquiler = !isPropiedad || hotel.finalidad === 'alquiler';
 
@@ -1287,7 +1265,7 @@ export default function ClientView({
                               </h4>
                               <span className="font-mono text-sm font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg shrink-0">
                                 ${displayPrice.toLocaleString()} <span className="font-normal text-xs text-neutral-600">
-                                  {hotel.finalidad === 'venta' ? 'compra' : isPropiedad ? '/ mes' : '/ noche'}
+                                  {hotel.finalidad === 'venta' ? 'compra' : monthly(hotel) ? '/ mes' : '/ noche'}
                                 </span>
                               </span>
                             </div>
@@ -1334,7 +1312,7 @@ export default function ClientView({
                                 <span className="text-teal-200">•</span>
                                 <span className="flex items-center gap-0.5">🚿 {hotel.detallesInmueble.banos} Baños</span>
                                 <span className="text-teal-200">•</span>
-                                <span className="flex items-center gap-0.5 font-mono">{hotel.detallesInmueble.metrosCuadrados || '40'} m²</span>
+                                <span className="flex items-center gap-0.5 font-mono">{hotel.detallesInmueble.metrosCuadrados || '—'} m²</span>
                                 <span className="text-teal-200">•</span>
                                 <span>🛋️ {hotel.detallesInmueble.amueblado !== false ? 'Amoblado' : 'S/A'}</span>
                               </div>
@@ -1392,12 +1370,12 @@ export default function ClientView({
                       {bookingRoom.nombre}
                     </h3>
                     <p className="text-xs text-neutral-600 mt-1">
-                      N° {bookingRoom.numero} · {bookingRoom.tipo} · {bookingRoom.capacidad} pers · {bookingRoom.camas} {bookingRoom.camas > 1 ? 'camas' : 'cama'}
+                      {bookingRoom.id.startsWith("room-full-") ? "Inmueble completo" : "N° "+bookingRoom.numero+" · "+bookingRoom.tipo} · {bookingRoom.capacidad} personas
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
                     <span className="block font-mono text-lg font-extrabold leading-tight text-brand-navy1">${bookingRoom.precio}</span>
-                    <span className="block text-xs text-neutral-600">USD / noche</span>
+                    <span className="block text-xs text-neutral-600">USD / {monthlyBooking?"mes":"noche"}</span>
                   </div>
                 </div>
                 {bookingRoom.descripcion && (
@@ -1409,7 +1387,7 @@ export default function ClientView({
 
               {/* Wizard Steps Navigator */}
               <div className="bg-white p-2 rounded-2xl border border-neutral-200 shadow-xs">
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                <div className={hasExtras?"grid grid-cols-3 gap-1.5 sm:gap-2":"grid grid-cols-2 gap-2"}>
                   <button
                     type="button"
                     onClick={() => setBookingStep(1)}
@@ -1426,15 +1404,16 @@ export default function ClientView({
                     ) : (
                       <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-micro shrink-0">1</span>
                     )}
-                    <span className="truncate">Fechas</span>
+                    <span className="truncate">{monthlyBooking?"Inicio y duración":"Fechas"}</span>
                   </button>
+                  {hasExtras &&
 
                   <button
                     type="button"
                     onClick={() => {
                       if (checkInDate && checkOutDate) {
                         setBookingError(null);
-                        setBookingStep(2);
+                        setBookingStep(hasExtras?2:3);
                       }
                     }}
                     disabled={!checkInDate || !checkOutDate}
@@ -1448,7 +1427,7 @@ export default function ClientView({
                   >
                     <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-micro shrink-0">2</span>
                     <span className="truncate">Servicios</span>
-                  </button>
+                  </button>}
 
                   <button
                     type="button"
@@ -1467,7 +1446,7 @@ export default function ClientView({
                         : 'bg-neutral-50 text-neutral-300 cursor-not-allowed opacity-60'
                     }`}
                   >
-                    <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-micro shrink-0">3</span>
+                    <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-micro shrink-0">{hasExtras?3:2}</span>
                     <span className="truncate">Resumen</span>
                   </button>
                 </div>
@@ -1486,7 +1465,7 @@ export default function ClientView({
                 <div className="space-y-4 animate-fade-in">
                   {(() => {
                     const bHotel = hotels.find(h => h.id === bookingRoom.hotelId);
-                    const isAlquiler = bHotel && (bHotel.tipoEstablecimiento === 'casa' || bHotel.tipoEstablecimiento === 'departamento') && bHotel.finalidad === 'alquiler';
+                    const isAlquiler = monthly(bHotel);
 
                     if (isAlquiler) {
                       return (
@@ -1659,11 +1638,11 @@ export default function ClientView({
                           return;
                         }
                         if (checkOutDate <= checkInDate) {
-                          setBookingError("La fecha de check-out debe ser posterior a la fecha de check-in.");
+                          setBookingError("El fin debe ser posterior al inicio.");
                           return;
                         }
                         setBookingError(null);
-                        setBookingStep(2);
+                        setBookingStep(hasExtras?2:3);
                       }}
                       className={`px-5 py-2.5 font-bold rounded-xl text-xs transition-all flex items-center gap-2 shadow-xs ${
                         !checkInDate || !checkOutDate || checkOutDate <= checkInDate
@@ -1679,30 +1658,20 @@ export default function ClientView({
               )}
 
               {/* STEP 2: SERVICIOS ADICIONALES */}
-              {bookingStep === 2 && (
+              {bookingStep === 2 && hasExtras && (
                 <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-xs space-y-5 animate-fade-in">
                   <div>
                     <h4 className="font-bold text-neutral-800 text-base">
                       Servicios adicionales
                     </h4>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                      Personaliza tu experiencia con desayunos, traslados o paquetes de relax.
+                      Elige los extras que quieras añadir o continúa sin ellos.
                     </p>
                   </div>
 
                   {(() => {
                     const bookingHotel = hotels.find(h => h.id === bookingRoom?.hotelId);
-                    const availableServices = (bookingHotel?.serviciosDetallados && bookingHotel.serviciosDetallados.length > 0)
-                      ? bookingHotel.serviciosDetallados.filter(s => s.estado === 'activo')
-                      : ADDITIONAL_SERVICES.map(s => ({
-                          id: s.id,
-                          nombre: s.name,
-                          descripcion: s.desc,
-                          precio: s.price,
-                          tipoCobro: 'por_estadia' as const,
-                          estado: 'activo' as const,
-                          emoji: s.emoji
-                        }));
+
 
                     return (
                       <div className="space-y-2.5">
@@ -1843,10 +1812,10 @@ export default function ClientView({
                   <div>
                     <h4 className="font-bold text-neutral-800 text-base flex items-center gap-2">
                       <FileText className="w-4 h-4 text-teal-600" />
-                      <span>Resumen de tu reserva</span>
+                      <span>{monthlyBooking?'Resumen de la solicitud':'Resumen de tu reserva'}</span>
                     </h4>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                      Revisa los detalles de tu reserva antes de confirmar y pagar.
+                      {monthlyBooking?'Revisa las condiciones antes de enviar tu solicitud.':'Revisa los detalles de tu reserva antes de confirmar y pagar.'}
                     </p>
                   </div>
 
@@ -1876,9 +1845,9 @@ export default function ClientView({
                         return (
                           <div className="space-y-4">
                             <section className="rounded-2xl border border-neutral-200 p-4">
-                              <h5 className="mb-1 text-xs font-bold uppercase tracking-wide text-brand-navy1">Tu estadía</h5>
+                              <h5 className="mb-1 text-xs font-bold uppercase tracking-wide text-brand-navy1">{monthlyBooking?'Tu arriendo':'Tu estadía'}</h5>
                               <dl className="divide-y divide-neutral-100">
-                                {row(billing.isAlquiler ? 'Inmueble' : 'Habitación', `${bookingRoom.nombre} · N° ${bookingRoom.numero}`)}
+                                {row(bookingRoom.id.startsWith('room-full-') ? 'Inmueble' : 'Habitación', bookingRoom.id.startsWith('room-full-') ? bookingRoom.nombre : bookingRoom.nombre+' · N° '+bookingRoom.numero)}
                                 {row(billing.isAlquiler ? 'Inicio' : 'Entrada', <>{formatYmd(checkInDate)}{activeHotel?.horarios?.checkIn && !billing.isAlquiler ? <span className="block text-xs font-medium text-neutral-500">desde las {activeHotel.horarios.checkIn}</span> : null}</>)}
                                 {row(billing.isAlquiler ? 'Fin' : 'Salida', <>{formatYmd(checkOutDate)}{activeHotel?.horarios?.checkOut && !billing.isAlquiler ? <span className="block text-xs font-medium text-neutral-500">hasta las {activeHotel.horarios.checkOut}</span> : null}</>)}
                                 {billing.isAlquiler
@@ -1894,6 +1863,7 @@ export default function ClientView({
                                 {billing.isAlquiler ? (
                                   <>
                                     {row('Renta mensual', `$${billing.mensualidad.toFixed(2)}`)}
+                                    {row('Total de rentas con IVA, sin garantía', '$' + ((billing.total-billing.garantia)*rentalMonths).toFixed(2))}
                                     {row('Garantía (reembolsable)', `$${billing.garantia.toFixed(2)}`)}
                                   </>
                                 ) : (
@@ -1913,7 +1883,7 @@ export default function ClientView({
                             <div className="flex items-start gap-3 rounded-2xl border border-info-200 bg-info-50 p-4">
                               <Info className="mt-0.5 h-4 w-4 shrink-0 text-info-700" />
                               <p className="text-sm text-neutral-700">
-                                Para confirmar tu reserva paga al menos el <strong className="text-neutral-900">20% (${deposit.toFixed(2)} USD)</strong> en las próximas 24 horas, en línea o en el establecimiento. También puedes pagar el total.
+                                {billing.isAlquiler?'Solicitar es gratis y no bloquea fechas. Si el propietario aprueba, tendrás 24 horas para pagar el primer mes y la garantía por Payphone o en recepción. Las cancelaciones tras el pago se acuerdan con el propietario.':<>Para confirmar tu reserva paga al menos el <strong className="text-neutral-900">20% (${deposit.toFixed(2)} USD)</strong> en las próximas 24 horas, en línea o en el establecimiento. También puedes pagar el total.</>}
                               </p>
                             </div>
                           </div>
@@ -1931,7 +1901,7 @@ export default function ClientView({
                       {activeUser.id === 'guest' && (
                         <div className="p-3 bg-info-50 border border-info-200 rounded-xl text-info-900 text-xs flex items-center gap-2">
                           <Info className="w-4 h-4 text-info-600 shrink-0" />
-                          <span>Al confirmar, se abrirá la ventana para iniciar sesión o crear tu cuenta de huésped.</span>
+                          <span>Al confirmar, se abrirá la ventana para iniciar sesión o crear tu cuenta.</span>
                         </div>
                       )}
 
@@ -1939,11 +1909,11 @@ export default function ClientView({
                       <div className="pt-2 flex justify-between items-center border-t border-neutral-100">
                         <Button
                           type="button"
-                          onClick={() => setBookingStep(2)}
+                          onClick={() => setBookingStep(hasExtras?2:1)}
                           variant="secondary" size="md"
                         >
                           <ArrowLeft className="w-3.5 h-3.5" />
-                          <span>Servicios</span>
+                          <span>{hasExtras?"Servicios":"Volver"}</span>
                         </Button>
 
                         <Button
@@ -1951,7 +1921,7 @@ export default function ClientView({
                           variant="primary" size="md"
                         >
                           <Check className="w-4 h-4 stroke-[2.5]" />
-                          <span>Reservar</span>
+                          <span>{monthlyBooking?'Enviar solicitud':'Reservar'}</span>
                         </Button>
                       </div>
                     </form>
@@ -2088,19 +2058,19 @@ export default function ClientView({
                       <p className="text-xs text-neutral-500 mt-0.5">
                         {activeHotel.finalidad === 'venta'
                           ? 'En venta · sujeto a escritura pública y negociación directa'
-                          : `En alquiler mensual · contrato mínimo de ${formatRentalMonths(getRentalMinMonths(activeHotel))}`}
+                          : !monthly(activeHotel) ? 'Alquiler por noche' : `En alquiler mensual · contrato mínimo de ${formatRentalMonths(getRentalMinMonths(activeHotel))}`}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <span className="block font-mono text-lg font-extrabold leading-tight text-brand-navy1">${(activeHotel.detallesInmueble?.precio || 0).toLocaleString()}</span>
-                      <span className="block text-xs text-neutral-500">{activeHotel.finalidad === 'venta' ? 'USD' : 'USD / mes'}</span>
+                      <span className="block text-xs text-neutral-500">{activeHotel.finalidad === 'venta' ? 'USD' : monthly(activeHotel)?'USD / mes':'USD / noche'}</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {[
-                      { label: 'Habitaciones', value: String(activeHotel.detallesInmueble?.habitaciones || 1) },
-                      { label: 'Baños', value: String(activeHotel.detallesInmueble?.banos || 1) },
-                      { label: 'Superficie', value: `${activeHotel.detallesInmueble?.metrosCuadrados || 40} m²` },
+                      { label: 'Habitaciones', value: String(activeHotel.detallesInmueble?.habitaciones ?? '—') },
+                      { label: 'Baños', value: String(activeHotel.detallesInmueble?.banos ?? '—') },
+                      { label: 'Superficie', value: `${activeHotel.detallesInmueble?.metrosCuadrados || '—'} m²` },
                       { label: 'Garaje', value: activeHotel.detallesInmueble?.tieneEstacionamiento ? 'Incluido' : 'No' },
                       { label: 'Condición', value: activeHotel.detallesInmueble?.amueblado !== false ? 'Amoblado' : 'Sin amoblar' }
                     ].map(spec => (
@@ -2171,32 +2141,17 @@ export default function ClientView({
                             Alquila {activeHotel.tipoEstablecimiento === 'casa' ? 'la casa completa' : 'el departamento completo'}
                           </h4>
                           <p className="text-sm text-neutral-500 mt-0.5">
-                            ${activeHotel.detallesInmueble?.precio || 150} USD al mes · mínimo {formatRentalMonths(getRentalMinMonths(activeHotel))} · {isIvaAdded ? `más ${IVA_PERCENT}% de IVA` : 'IVA incluido'}
+                            {activeHotel.detallesInmueble?.precio ? '$'+activeHotel.detallesInmueble.precio : 'Consultar precio'} {monthly(activeHotel)?'al mes · mínimo '+formatRentalMonths(getRentalMinMonths(activeHotel)):'por noche'} · {isIvaAdded ? `más ${IVA_PERCENT}% de IVA` : 'IVA incluido'}
                           </p>
                         </div>
                         <Button
                           onClick={() => {
-                            const syntheticRoom: Room = {
-                              id: `room-full-${activeHotel.id}`,
-                              hotelId: activeHotel.id,
-                              nombre: activeHotel.nombre,
-                              numero: 'Full',
-                              tipo: activeHotel.tipoEstablecimiento === 'casa' ? 'Suite Presidencial' : 'Suite',
-                              precio: activeHotel.detallesInmueble?.precio || 150,
-                              capacidad: (activeHotel.detallesInmueble?.habitaciones || 2) * 2,
-                              camas: activeHotel.detallesInmueble?.habitaciones || 2,
-                              descripcion: activeHotel.descripcion,
-                              imagenes: activeHotel.imagenes,
-                              servicios: activeHotel.servicios,
-                              estado: 'disponible',
-                              adicionarIva: isIvaAdded
-                            };
-                            setBookingRoom(syntheticRoom);
+                            const unit=propertyRoom(activeHotel); if(unit)setBookingRoom(unit);
                           }}
                                                     variant="primary" size="md" className="shrink-0"
-                          disabled={hotelBlocked}
+                          disabled={hotelBlocked||!propertyRoom(activeHotel)}
                         >
-                          <span>Alquilar</span>
+                          <span>{propertyRoom(activeHotel)?(monthly(activeHotel)?'Solicitar arriendo':'Reservar'):'Consultar disponibilidad'}</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </Button>
                       </div>
@@ -2500,6 +2455,7 @@ export default function ClientView({
       {/* RESERVATIONS TAB */}
       {activeTab === 'reservations' && (
         <div className="space-y-6">
+          {activeUser.id!=='guest'&&<RentalRequests client/>}
           {activeUser.id === 'guest' ? (
             <div className="bg-white border border-neutral-200 rounded-2xl p-10 text-center flex flex-col items-center justify-center max-w-lg mx-auto shadow-sm">
               <Lock className="w-12 h-12 text-teal-600 mb-3 animate-pulse" />
@@ -2567,8 +2523,8 @@ export default function ClientView({
                     {/* Header bar within reservation item */}
                     <div className="p-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50">
                       <div>
-                        <span className="font-mono text-xs font-bold text-neutral-800 uppercase bg-white px-2 py-0.5 rounded-lg border border-neutral-200">
-                          Reserva {res.id}
+                        <span className="font-mono text-xs font-bold break-all text-neutral-800 uppercase bg-white px-2 py-0.5 rounded-lg border border-neutral-200">
+                          {res.reservationType==='alquiler_mensual'?'Arriendo':'Reserva'} {res.id}
                         </span>
                         <span className="text-micro text-neutral-400 font-medium ml-2">Registrado: {res.fechaRegistro}</span>
                       </div>
@@ -2600,7 +2556,7 @@ export default function ClientView({
 
                       <div className="flex-1 space-y-1">
                         <h4 className="font-semibold text-neutral-800 text-sm">{hotel?.nombre || 'Hotel Roomia'}</h4>
-                        <p className="text-xs text-teal-700 font-medium">Habitación {room?.numero || 'S/N'} - {room?.nombre}</p>
+                        <p className="text-xs text-teal-700 font-medium">{res.roomId?.startsWith('room-full-')?'Inmueble completo':'Habitación '+(room?.numero||'')+' · '+(room?.nombre||'')}</p>
                         
                         <div className="flex items-center gap-1.5 text-micro text-neutral-500 pt-1">
                           <Calendar className="w-3.5 h-3.5 text-neutral-400" />
@@ -2635,12 +2591,12 @@ export default function ClientView({
                     {/* Bottom active toolbar */}
                     <div className="p-4 bg-neutral-50/50 border-t border-neutral-100 flex items-center justify-between text-xs">
                       <div>
-                        <span className="text-micro text-neutral-400 block font-medium uppercase tracking-wider">MONTO TOTAL NETO</span>
+                        <span className="text-micro text-neutral-400 block font-medium uppercase tracking-wider">{res.reservationType==='alquiler_mensual'?'Pago inicial':'Monto total'}</span>
                         <span className="font-mono font-bold text-neutral-900">${res.total.toFixed(2)} USD</span>
                         {res.montoPagado !== undefined && res.montoPagado > 0 && res.montoPendiente !== undefined && res.montoPendiente > 0 && (
                           <div className="flex gap-2 text-micro mt-0.5 font-medium">
-                            <span className="text-success-700">Abonado (20%): ${res.montoPagado.toFixed(2)}</span>
-                            <span className="text-warning-700 font-bold">Pendiente (80%): ${res.montoPendiente.toFixed(2)}</span>
+                            <span className="text-success-700">Abonado: ${res.montoPagado.toFixed(2)}</span>
+                            <span className="text-warning-700 font-bold">Pendiente: ${res.montoPendiente.toFixed(2)}</span>
                           </div>
                         )}
                       </div>
@@ -2657,7 +2613,7 @@ export default function ClientView({
                         {(res.estado === 'pendiente' || (res.estado === 'confirmada' && res.montoPendiente !== undefined && res.montoPendiente > 0)) && (
                           <>
                             {renderOnlinePayButtons(res, 'sm')}
-                            <Button
+                            {res.reservationType!=='alquiler_mensual'&&<Button
                               onClick={() => {
                                 setSelectedResForPayment(res);
                                 setShowPaymentModal(true);
@@ -2667,11 +2623,11 @@ export default function ClientView({
                               leftIcon={<FileText className="w-3.5 h-3.5" />}
                             >
                               <span>Instrucciones de pago</span>
-                            </Button>
+                            </Button>}
                           </>
                         )}
 
-                        {(res.estado === 'confirmada' || res.estado === 'pendiente') && (
+                        {((res.estado === 'confirmada'&&res.reservationType!=='alquiler_mensual') || res.estado === 'pendiente') && (
                           confirmCancelId === res.id ? (
                             <div className="flex items-center gap-1 bg-danger-50 p-1 rounded-xl border border-danger-200">
                               <button
