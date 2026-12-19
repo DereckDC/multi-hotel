@@ -18,8 +18,10 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
     [msg, M] = useState("");
   const staff = data && data.role !== "guest",
     h = data?.hotels.find((x: any) => x.id === id);
+  const revision = React.useRef(0);
   async function run(action = "read", p: any = {}) {
     if (busy) return;
+    const rev = ++revision.current;
     B(true);
     E("");
     M("");
@@ -33,6 +35,7 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
       )
         return r;
       const d = action === "read" ? r : await call("read");
+      if (rev !== revision.current) return;
       const hotel =
         d.stays.find((x: any) => x.id === reservation)?.hotel ||
         p.select ||
@@ -45,13 +48,23 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
       if (action !== "read") M(r.message || "Cambios registrados");
       return r;
     } catch (e: any) {
+      if (rev !== revision.current) return;
+      if (action === "read" && !Business) D(undefined);
       E(e.message);
     } finally {
-      B(false);
+      if (rev === revision.current) B(false);
     }
   }
   useEffect(() => {
     void run();
+    if (Business || fixedHotel) return;
+    const sync = () => { void run(); };
+    window.addEventListener("roomia:changed", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.removeEventListener("roomia:changed", sync);
+      window.removeEventListener("focus", sync);
+    };
   }, []);
   useEffect(() => {
     if (!data?.stays.some((t: any) => t.state === "held")) return;
@@ -84,47 +97,7 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
       )}
       {data && (
         <fieldset disabled={busy}>
-          {!staff && !data.member && (
-            <form
-              className="netBox"
-              onSubmit={(e) => {
-                e.preventDefault();
-                run("link", {
-                  code: new FormData(e.currentTarget).get("code"),
-                  consent: true,
-                });
-              }}
-            >
-              <h3>Vincular mi cuenta de Club</h3>
-              <p>
-                Abre tu cuenta de Club y pulsa «Vincular con PMS». El código
-                dura cinco minutos.
-              </p>
-              <a
-                href={
-                  origin +
-                  "/?link" +
-                  (data.demo
-                    ? "&demo=" +
-                      (data.role === "guest" &&
-                      location.search.includes("second")
-                        ? "otro"
-                        : "socia")
-                    : "")
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                Obtener código en Club ↗
-              </a>
-              <input name="code" placeholder="Código de vinculación" required />
-              <label>
-                <input type="checkbox" required /> Acepto vincular ambas cuentas
-                y participar en los programas de mis alojamientos al pagar.
-              </label>
-              <button>Vincular cuentas</button>
-            </form>
-          )}
+          {!staff && <AccountLink data={data} request={request} origin={origin} />}
           {!reservation && !fixedHotel && (
             <div className="netTabs">
               {data.hotels.map((x: any) => (
@@ -414,4 +387,112 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
       )}
     </section>
   );
+}
+
+function AccountLink({ data, origin, request }: any) {
+  const popup = React.useRef<Window | null>(null);
+  const pending = React.useRef("");
+  const running = React.useRef(false);
+  const [notice, setNotice] = useState("");
+  const [waiting, wait] = useState(false);
+  const [finishing, finish] = useState(false);
+
+  function stop(cancel: boolean) {
+    const challenge = pending.current;
+    pending.current = "";
+    const child = popup.current;
+    popup.current = null;
+    if (cancel && challenge) void request({ action: "cancelLink", challenge }).catch(() => {});
+    if (cancel && !child?.closed) child?.close();
+    wait(false);
+  }
+  function openClub(create: boolean) {
+    if (popup.current && !popup.current.closed) return popup.current.focus();
+    const child = window.open(origin + (create ? "/?link&registro" : "/?link"), "_blank");
+    if (!child) return setNotice("Permite ventanas emergentes para abrir Roomia Club.");
+    popup.current = child;
+    wait(true);
+    setNotice("Confirma las dos cuentas en Club. Puedes usar otro correo.");
+  }
+  useEffect(() => {
+    async function receive(e: MessageEvent) {
+      const child = popup.current;
+      if (!child || e.source !== child || e.origin !== origin || running.current) return;
+      if (e.data?.type === "roomia:cancel") {
+        stop(true);
+        setNotice("Vinculación cancelada.");
+        return;
+      }
+      if (!["roomia:ready", "roomia:approved"].includes(e.data?.type)) return;
+      running.current = true;
+      try {
+        if (e.data.type === "roomia:ready") {
+          const result = await request({ action: "beginLink" });
+          if (child !== popup.current) return;
+          pending.current = result.challenge;
+          child.postMessage({ type: "roomia:request", ...result }, origin);
+        } else {
+          const approval = e.data.approval;
+          if (!pending.current || typeof approval !== "string" ||
+              !approval.startsWith(pending.current + ":")) return;
+          finish(true);
+          await request({ action: "finishLink", approval, consent: true });
+          child.postMessage({ type: "roomia:linked" }, origin);
+          stop(false);
+          setNotice("Cuentas vinculadas.");
+          window.dispatchEvent(new Event("roomia:changed"));
+        }
+      } catch (err: any) {
+        child.postMessage({ type: "roomia:error" }, origin);
+        setNotice(err.message);
+      } finally { running.current = false; finish(false); }
+    }
+    window.addEventListener("message", receive);
+    return () => {
+      window.removeEventListener("message", receive);
+      if (popup.current && !running.current) stop(true);
+    };
+  }, [origin]);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => {
+      if (popup.current?.closed && !running.current) {
+        stop(true);
+        setNotice("Ventana cerrada. Puedes volver a intentarlo.");
+      }
+    }, 800);
+    return () => clearInterval(timer);
+  }, [waiting]);
+
+  async function disconnect() {
+    if (!confirm("¿Desvincular Club? Se conservarán los puntos y el historial en Club.")) return;
+    try {
+      const result = await request({ action: "unlink", member: data.member, consent: true });
+      setNotice(result.message);
+      window.dispatchEvent(new Event("roomia:changed"));
+    } catch (err: any) { setNotice(err.message); }
+  }
+  return <div className="netBox">
+    <h3>Cuentas vinculadas</h3>
+    {data.member ? <>
+      <p>Roomia Club · {data.clubEmail} · {data.member}</p>
+      <button type="button" onClick={disconnect}>Desvincular Club</button>
+      {data.rewards?.map((r: any) => <details key={r.shop}>
+        <summary>{r.name} · {r.balance} {r.mode === "point" ? "puntos" : "sellos"}</summary>
+        <p>Cupones disponibles · {r.coupons.join(", ") || "Ninguno"}</p>
+        <b>Últimos movimientos</b>
+        {r.movements.map((m: any, i: number) => <p key={i}>
+          {new Date(m.stamp).toLocaleDateString("es-EC")} · {m.action} · {m.delta > 0 ? "+" : ""}{m.delta}
+        </p>)}
+        <a href={origin + "/?club=" + encodeURIComponent(r.shop)} target="_blank" rel="noreferrer">Ver en Club ↗</a>
+      </details>)}
+    </> : <>
+      <p>La vinculación es opcional. Puedes usar correos distintos y explorar el mapa sin vincularte.</p>
+      <p>Al continuar, Club mostrará tu correo de PMS para que confirmes ambas cuentas.</p>
+      <button type="button" onClick={() => openClub(true)}>Crear cuenta en Club</button>{" "}
+      <button type="button" onClick={() => openClub(false)}>Ya tengo cuenta · Vincular</button>
+      {waiting && !finishing && <button type="button" onClick={() => { stop(true); setNotice("Vinculación cancelada."); }}>Cancelar</button>}
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </div>;
 }

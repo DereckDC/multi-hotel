@@ -6,6 +6,7 @@
 import { useState, useEffect, FormEvent, useRef, lazy, Suspense } from 'react';
 import { useHotelStore, compressImage } from './store';
 import { supabase } from './supabase';
+import { RoomiaBenefits } from "./components/RoomiaBenefits";
 import ClientView from './components/ClientView';
 import LoginView from './components/LoginView';
 import LandingPageView from './components/LandingPageView';
@@ -1272,6 +1273,7 @@ export default function App() {
           subtitle={`Rol actual: ${activeUser?.rol ? activeUser.rol.replace('_', ' ') : 'Cliente'}`}
           bodyClassName="p-0"
         >
+        {activeUser?.rol === 'cliente' && <RoomiaBenefits />}
         <StepIndicator steps={STEPS_PROFILE} current={profileStepper.step} onGo={profileStepper.goTo} />
         <form ref={profileStepper.formRef} onSubmit={profileStepper.wrapSubmit(handleProfileSubmit)} className="p-6 space-y-5">
           
