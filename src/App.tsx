@@ -107,7 +107,11 @@ export default function App() {
     return typeof window !== 'undefined' && window.location.pathname === '/landingpage';
   });
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [showFullLoginScreen, setShowFullLoginScreen] = useState(false);
+  const [clubRequested, setClubRequested] = useState(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('seccion') === 'club'
+  );
+  const [showFullLoginScreen, setShowFullLoginScreen] = useState(clubRequested && isLoggedOut);
+  const [expandClub, setExpandClub] = useState(false);
   const [openHotelId, setOpenHotelId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const path = window.location.pathname;
@@ -580,6 +584,24 @@ export default function App() {
     setProfilePassword('');
     setShowProfileModal(true);
   };
+
+  useEffect(() => {
+    if (!clubRequested || isLoggedOut || !activeUser?.id || isInitialSyncing) return;
+    setClubRequested(false);
+    setShowFullLoginScreen(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('seccion');
+    window.history.replaceState(null, '', url);
+    if (activeUser.rol === 'cliente') {
+      setExpandClub(true);
+      openProfileModal();
+    } else {
+      notify.warning('Para vincular Roomia Club, inicia sesión con tu cuenta de cliente de PMS.');
+    }
+  }, [clubRequested, activeUser, isLoggedOut, isInitialSyncing]);
+  useEffect(() => {
+    if (!showProfileModal) setExpandClub(false);
+  }, [showProfileModal]);
 
   const handleProfileSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1273,7 +1295,7 @@ export default function App() {
           subtitle={`Rol actual: ${activeUser?.rol ? activeUser.rol.replace('_', ' ') : 'Cliente'}`}
           bodyClassName="p-0"
         >
-        {activeUser?.rol === 'cliente' && <RoomiaBenefits />}
+        {activeUser?.rol === 'cliente' && <RoomiaBenefits initiallyOpen={expandClub} />}
         <StepIndicator steps={STEPS_PROFILE} current={profileStepper.step} onGo={profileStepper.goTo} />
         <form ref={profileStepper.formRef} onSubmit={profileStepper.wrapSubmit(handleProfileSubmit)} className="p-6 space-y-5">
           

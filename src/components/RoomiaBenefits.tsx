@@ -76,14 +76,16 @@ export function HotelProgram({ w, act }: any) {
 
 export function RoomiaBenefits({
   staff = false,
+  initiallyOpen = false,
   fixedHotel,
   reservation,
 }: {
   staff?: boolean;
+  initiallyOpen?: boolean;
   fixedHotel?: string;
   reservation?: string;
 }) {
-  const [open, set] = useState(false);
+  const [open, set] = useState(initiallyOpen);
   async function request(payload: any) {
     if (origin !== "https://club.roomiapms.site")
       throw Error("Origen de Club no configurado");
@@ -103,7 +105,7 @@ export function RoomiaBenefits({
     return j.data;
   }
   return (
-    <details
+    <details open={open}
       className="p-4 rounded-2xl bg-white border border-neutral-200"
       onToggle={(e) => set(e.currentTarget.open)}
     >
