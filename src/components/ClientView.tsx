@@ -1480,24 +1480,23 @@ export default function ClientView({
                             </p>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                              <label className="text-xs font-semibold text-neutral-600 block mb-1.5">Fecha de Inicio de Alquiler</label>
-                              <input
-                                type="date"
-                                required
-                                min={getTodayString(0)}
-                                value={checkInDate}
-                                onChange={(e) => {
-                                  const newIn = e.target.value;
-                                  setCheckInDate(newIn);
-                                  setCheckOutDate(getDateAfterNMonths(newIn, rentalMonths));
+                          <div className="grid gap-4 lg:grid-cols-[3fr_2fr] lg:items-start">
+                            <div className="min-w-0">
+                              <CompactBookingCalendar
+                                room={bookingRoom}
+                                reservations={reservations}
+                                checkInDate={checkInDate}
+                                checkOutDate={checkOutDate}
+                                isAlquiler
+                                onSelectRange={(start) => {
+                                  setCheckInDate(start);
+                                  setCheckOutDate(addMonths(start, rentalMonths));
                                   setBookingError(null);
                                 }}
-                                className="w-full text-xs border border-neutral-200 rounded-xl p-2.5 focus:ring-1 focus:ring-teal-500 focus:outline-none bg-white cursor-pointer shadow-xs"
                               />
                             </div>
-                            <div>
+                            <div className="min-w-0 space-y-3">
+                              <p className="text-sm font-semibold">Inicio del arriendo · {checkInDate ? formatYmd(checkInDate) : 'Elige una fecha'}</p>
                               <span className="text-xs font-semibold text-neutral-600 block mb-1.5">Tiempo de alquiler</span>
                               <OptionPicker
                                 label="Plazo"
@@ -1507,18 +1506,15 @@ export default function ClientView({
                                 onChange={(v) => {
                                   const num = parseInt(v, 10);
                                   setRentalMonths(num);
-                                  if (checkInDate) {
-                                    setCheckOutDate(getDateAfterNMonths(checkInDate, num));
-                                  }
+                                  if (checkInDate) setCheckOutDate(addMonths(checkInDate,num));
                                   setBookingError(null);
                                 }}
                               />
-                            </div>
+                              <div className="text-xs text-teal-800 bg-teal-50/70 p-3 rounded-xl border border-teal-100 flex justify-between items-center font-semibold">
+                            <span>Fin del arriendo</span>
+                            <strong className="font-mono text-neutral-900">{checkOutDate ? formatYmd(checkOutDate) : 'Elige el inicio'}</strong>
                           </div>
-
-                          <div className="text-xs text-teal-800 bg-teal-50/70 p-3 rounded-xl border border-teal-100 flex justify-between items-center font-semibold">
-                            <span>Fecha de Finalización Calculada:</span>
-                            <strong className="font-mono text-neutral-900">{checkOutDate || 'Selecciona la fecha de inicio'}</strong>
+                            </div>
                           </div>
                         </div>
                       );

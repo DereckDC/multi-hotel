@@ -286,7 +286,7 @@ export function CompactBookingCalendar({
             !cell.isOccupied;
 
           // Noche ocupada que sí se puede elegir como día de salida (o ya está elegida como tal)
-          const selectableCheckout = cell.isOccupied && (isCheckoutCandidate(cell.dateStr) || cell.dateStr === checkOutDate);
+          const selectableCheckout = !isAlquiler && cell.isOccupied && (isCheckoutCandidate(cell.dateStr) || cell.dateStr === checkOutDate);
           const isBlockedCell = cell.isPast || (cell.isOccupied && !selectableCheckout);
 
           let cellStyle = 'bg-white text-neutral-800 hover:bg-teal-50/60 hover:border-teal-300 border-neutral-200/70';
@@ -325,7 +325,7 @@ export function CompactBookingCalendar({
               </span>
 
               {/* Price badge or indicator */}
-              {!cell.isPast && !cell.isOccupied && cell.isCurrentMonth && (
+              {!isAlquiler && !cell.isPast && !cell.isOccupied && cell.isCurrentMonth && (
                 <span
                   className={`text-micro font-mono leading-tight mt-0.5 ${
                     isCheckIn || isCheckOut
@@ -350,6 +350,9 @@ export function CompactBookingCalendar({
         })}
       </div>
 
+      {isAlquiler && checkInDate && checkOutDate && !isRangeFree(occupiedDatesSet,checkInDate,checkOutDate) && (
+        <p role="alert" className="p-3 text-xs text-danger-700">El plazo incluye fechas ocupadas. Elige otro inicio o cambia la duración.</p>
+      )}
       {/* Calendar Legend Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-neutral-50 border-t border-neutral-100 text-micro text-neutral-600 font-medium">
         <div className="flex items-center gap-1.5">
@@ -364,10 +367,10 @@ export function CompactBookingCalendar({
           <span className="w-2.5 h-2.5 rounded-full bg-danger-400" />
           <span>Ocupado</span>
         </div>
-        <div className="flex items-center gap-1 text-teal-700 font-bold">
+        {!isAlquiler && <div className="flex items-center gap-1 text-teal-700 font-bold">
           <Check className="w-3 h-3 text-teal-600" />
           <span>Tarifa en USD</span>
-        </div>
+        </div>}
       </div>
     </div>
   );
