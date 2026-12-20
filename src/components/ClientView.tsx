@@ -1,3 +1,4 @@
+import { HotelOpinions } from "./HotelOpinions";
 import {RentalRequests} from './RentalRequests';
 import {monthly,activeExtras,propertyRoom} from "../utils/bookingFlow";
 import {hotelPoint,mapLink} from "../mapPoint.mjs";
@@ -2378,11 +2379,8 @@ export default function ClientView({
               {/* Opiniones de huéspedes (hoteles y propiedades en alquiler) */}
               {!(activeHotel && (activeHotel.tipoEstablecimiento === 'casa' || activeHotel.tipoEstablecimiento === 'departamento') && activeHotel.finalidad === 'venta') && (() => {
                 const hotelReviews = reviews.filter(r => r.hotelId === selectedHotelId);
-                const localReviews = hotelReviews.filter(r => r.source !== 'club');
                 const total = hotelReviews.length;
-                const clubCount = total - localReviews.length;
                 const average = total > 0 ? hotelReviews.reduce((sum, r) => sum + r.rating, 0) / total : 0;
-                const isAnon = (r: typeof hotelReviews[number]) => r.isAnonymous || r.userName === 'Anónimo';
                 const stars = (rating: number, size: string) => (
                   <div className="flex gap-0.5" aria-label={`${rating} de 5 estrellas`}>
                     {Array.from({ length: 5 }).map((_, i) => (
@@ -2392,6 +2390,7 @@ export default function ClientView({
                 );
                 return (
                   <section className="space-y-4 pt-2">
+                    <a className="block rounded-2xl p-4 bg-teal-50 font-semibold text-teal-900" href={"https://club.roomiapms.site/?discover&city="+encodeURIComponent(activeHotel?.ciudad||"")} target="_blank" rel="noreferrer">Explora negocios y ofertas de la zona en Roomia Discover ↗</a>
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <div>
                         <h4 className="font-semibold text-brand-navy1 text-xl font-display">Opiniones de Roomia</h4>
@@ -2408,8 +2407,6 @@ export default function ClientView({
                       )}
                     </div>
 
-                    <a className="block rounded-2xl p-4 bg-teal-50 font-semibold text-teal-900" href={"https://club.roomiapms.site/?discover&city="+encodeURIComponent(activeHotel?.ciudad||"")} target="_blank" rel="noreferrer">Explora negocios y ofertas de la zona en Roomia Discover ↗</a>
-                    <MapsReviews id={selectedHotelId || undefined} origin="https://club.roomiapms.site"/>
                     {total === 0 ? (
                       <div className="rounded-2xl border border-neutral-200 bg-white p-6 text-center shadow-sm">
                         <Star className="mx-auto mb-2 h-6 w-6 text-neutral-300" />
@@ -2417,36 +2414,9 @@ export default function ClientView({
                         <p className="text-sm text-neutral-500 mt-0.5 text-center">Después de tu estadía podrás dejar la tuya.</p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {clubCount > 0 && (
-                          <div className="sm:col-span-2 rounded-2xl bg-teal-50 p-4 text-sm text-teal-900">
-                            <strong>Roomia Club · {clubCount} {clubCount === 1 ? 'valoración' : 'valoraciones'}</strong>
-                            <p>El promedio incluye las estrellas de Club y las opiniones de PMS.</p>
-                          </div>
-                        )}
-                        {localReviews.map(rev => (
-                          <article key={rev.id} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm space-y-2.5">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-navy1 text-xs font-bold uppercase text-white">
-                                  {isAnon(rev) ? 'AN' : (rev.userName ? rev.userName.slice(0, 2) : 'HU')}
-                                </div>
-                                <div className="min-w-0">
-                                  <span className="block truncate text-sm font-semibold text-brand-navy1">
-                                    {isAnon(rev) ? 'Anónimo' : (rev.userName || 'Huésped')}
-                                  </span>
-                                  <span className="block text-xs text-neutral-500">{rev.fecha}</span>
-                                </div>
-                              </div>
-                              {stars(rev.rating, 'w-3.5 h-3.5')}
-                            </div>
-                            <p className="text-sm text-neutral-700 leading-relaxed">
-                              {rev.comentario || 'Sin comentario.'}
-                            </p>
-                          </article>
-                        ))}
-                      </div>
+                      <div key={selectedHotelId}><HotelOpinions hotelId={selectedHotelId!} reviews={hotelReviews} /></div>
                     )}
+                    <MapsReviews id={selectedHotelId || undefined} origin="https://club.roomiapms.site"/>
                   </section>
                 );
               })()}
