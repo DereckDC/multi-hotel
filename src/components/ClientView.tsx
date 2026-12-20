@@ -2378,7 +2378,9 @@ export default function ClientView({
               {/* Opiniones de huéspedes (hoteles y propiedades en alquiler) */}
               {!(activeHotel && (activeHotel.tipoEstablecimiento === 'casa' || activeHotel.tipoEstablecimiento === 'departamento') && activeHotel.finalidad === 'venta') && (() => {
                 const hotelReviews = reviews.filter(r => r.hotelId === selectedHotelId);
+                const localReviews = hotelReviews.filter(r => r.source !== 'club');
                 const total = hotelReviews.length;
+                const clubCount = total - localReviews.length;
                 const average = total > 0 ? hotelReviews.reduce((sum, r) => sum + r.rating, 0) / total : 0;
                 const isAnon = (r: typeof hotelReviews[number]) => r.isAnonymous || r.userName === 'Anónimo';
                 const stars = (rating: number, size: string) => (
@@ -2392,8 +2394,8 @@ export default function ClientView({
                   <section className="space-y-4 pt-2">
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <div>
-                        <h4 className="font-semibold text-brand-navy1 text-xl font-display">Opiniones de huéspedes</h4>
-                        <p className="text-sm text-neutral-500 mt-0.5">Calificaciones de personas que ya se hospedaron aquí.</p>
+                        <h4 className="font-semibold text-brand-navy1 text-xl font-display">Opiniones de Roomia</h4>
+                        <p className="text-sm text-neutral-500 mt-0.5">Valoraciones de PMS y Roomia Club.</p>
                       </div>
                       {total > 0 && (
                         <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 shadow-sm">
@@ -2416,7 +2418,13 @@ export default function ClientView({
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {hotelReviews.map(rev => (
+                        {clubCount > 0 && (
+                          <div className="sm:col-span-2 rounded-2xl bg-teal-50 p-4 text-sm text-teal-900">
+                            <strong>Roomia Club · {clubCount} {clubCount === 1 ? 'valoración' : 'valoraciones'}</strong>
+                            <p>El promedio incluye las estrellas de Club y las opiniones de PMS.</p>
+                          </div>
+                        )}
+                        {localReviews.map(rev => (
                           <article key={rev.id} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm space-y-2.5">
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex min-w-0 items-center gap-2.5">

@@ -1,3 +1,4 @@
+import { useHotelReviews } from './useHotelReviews';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -80,7 +81,7 @@ export default function App() {
     sendChatMessage,
     markMessagesAsRead,
     addPaymentTransaction,
-    reviews = [],
+    reviews: localReviews = [],
     submitReview,
     roomPriceVariations = [],
     saveRoomPriceVariation,
@@ -90,6 +91,7 @@ export default function App() {
     refreshIcal,
     isInitialSyncing
   } = store;
+  const reviews = useHotelReviews(localReviews);
 
   // Track if user explicitly logged out or lacks active session to show login screen
   const [isLoggedOut, setIsLoggedOut] = useState(() => {

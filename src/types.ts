@@ -201,6 +201,7 @@ export interface PaymentTransaction {
 }
 
 export interface Review {
+  source?: 'club';
   id: string;
   reservationId: string;
   hotelId: string;

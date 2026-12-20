@@ -1832,7 +1832,7 @@ export default function AdminView({
                               <span className="text-micro font-bold text-teal-800 bg-teal-50 border border-teal-100 px-1.5 py-0.5 rounded-lg uppercase tracking-wider font-mono">
                                 {hotel?.nombre || 'Hotel'}
                               </span>
-                              <h5 className="font-semibold text-neutral-800 text-xs mt-1.5 leading-none">{rev.userName || 'Cliente'}</h5>
+                              <h5 className="font-semibold text-neutral-800 text-xs mt-1.5 leading-none">{rev.source === 'club' ? 'Roomia Club' : rev.userName || 'Cliente'}</h5>
                               <span className="text-micro text-neutral-400 font-mono italic">{rev.fecha}</span>
                             </div>
 
