@@ -3,7 +3,7 @@ import {monthly,activeExtras,propertyRoom} from "../utils/bookingFlow";
 import {hotelPoint,mapLink} from "../mapPoint.mjs";
 import { TourismNetwork } from './TourismNetwork';
 import {MapsReviews} from "./MapsReviews";
-import {RoomiaBenefits} from "./RoomiaBenefits";
+import { GuestBookings } from "./GuestBookings";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -2507,15 +2507,13 @@ export default function ClientView({
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {myReservations.map(res => {
+            <GuestBookings bookings={myReservations} hotels={hotels}>
+              {res => {
                 const hotel = hotels.find(h => h.id === res.hotelId);
                 const room = rooms.find(r => r.id === res.roomId);
 
                 return (
-                  <div key={res.id} className="bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm flex flex-col justify-between">
-                    
-                    <RoomiaBenefits reservation={res.id}/>
+                  <div key={res.id} className="bg-white flex flex-col">
                     {/* Header bar within reservation item */}
                     <div className="p-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50">
                       <div>
@@ -2585,7 +2583,7 @@ export default function ClientView({
                     )}
 
                     {/* Bottom active toolbar */}
-                    <div className="p-4 bg-neutral-50/50 border-t border-neutral-100 flex items-center justify-between text-xs">
+                    <div className="p-4 bg-neutral-50/50 border-t border-neutral-100 flex flex-wrap gap-3 items-center justify-between text-xs">
                       <div>
                         <span className="text-micro text-neutral-400 block font-medium uppercase tracking-wider">{res.reservationType==='alquiler_mensual'?'Pago inicial':'Monto total'}</span>
                         <span className="font-mono font-bold text-neutral-900">${res.total.toFixed(2)} USD</span>
@@ -2715,8 +2713,8 @@ export default function ClientView({
 
                   </div>
                 );
-              })}
-            </div>
+              }}
+            </GuestBookings>
           )}
         </>
       )}
