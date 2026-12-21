@@ -7,7 +7,6 @@
  * teléfono y el botón final vuelve a la app (App Links de www.roomiapms.site).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import SharedCheckout, { returnToApp } from "./SharedCheckout";
 import { supabase } from '../supabase';
 import { isNativeApp, PRODUCTION_ORIGIN } from '../utils/platform';
 
@@ -199,7 +198,6 @@ function ResponseView() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (returnToApp(clientTransactionId,id)) return;
     if (!id || id === '0' || !clientTransactionId) { setState('cancelado'); return; }
     (async () => {
       // "procesando" = otra pestaña o la app la está confirmando: se reintenta unos segundos
@@ -272,7 +270,6 @@ function ResponseView() {
 
 export default function PaymentPage() {
   const path = window.location.pathname.replace(/\/$/, '');
-  if (path === '/pago/planes') return <SharedCheckout />;
   if (path === '/pago/respuesta') return <ResponseView />;
   const paymentId = decodeURIComponent(path.split('/')[2] || '');
   return <PayView paymentId={paymentId} />;
