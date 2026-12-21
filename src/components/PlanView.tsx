@@ -10,7 +10,7 @@ import {
   PLANS, SETUP_FEE, STATUS_LABEL, TRIAL_DAYS, ANNUAL_FREE_MONTHS, daysLeft, effectiveStatus, priceFor, findPlan, paidUntil, planCharge, sriCharge, usd, usd2,
   type Billing, type EffectiveStatus
 } from '../utils/plans';
-import { fetchMySubscription, fetchPlanPayments, sriModuloVigente, startPlanPayment, type PlanPayment, type Subscription } from '../utils/subscriptions';
+import { planPaymentReady, fetchMySubscription, fetchPlanPayments, sriModuloVigente, startPlanPayment, type PlanPayment, type Subscription } from '../utils/subscriptions';
 import { buildTableReport } from '../utils/reportPdf';
 import { savePdfNative } from '../utils/nativeFiles';
 import { isNativeApp } from '../utils/platform';
@@ -94,6 +94,7 @@ export async function downloadPaymentsPdf(payments: PlanPayment[], subtitle: str
 export default function PlanView({ activeUser, hotels, rooms }: { activeUser: User; hotels: Hotel[]; rooms: Room[] }) {
   const [sub, setSub] = useState<Subscription | null>(null);
   const [payments, setPayments] = useState<PlanPayment[]>([]);
+  const [canPay,setCanPay] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [planId, setPlanId] = useState('roomia-1');
@@ -114,6 +115,7 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
     setLoadError(null);
     try {
       const [s, list] = await Promise.all([fetchMySubscription(activeUser.id), fetchPlanPayments(activeUser.id)]);
+      void planPaymentReady().then(setCanPay).catch(()=>setCanPay(false));
       setSub(s);
       setPayments(list);
       if (s) {
@@ -338,7 +340,8 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
             <p className="text-sm text-brand-navy1">
               {selected.name} {billing}{withSri ? ` + facturación SRI${properties > 1 ? ` (${properties} propiedades)` : ''}` : ''}{setup ? ' + puesta en marcha' : ''} · <strong>${amount.toFixed(2)} USD</strong>
             </p>
-            <Button onClick={() => pay('plan')} loading={busy === 'plan'} disabled={!!busy}>
+            {!canPay && <p role="status">Los pagos en línea no están disponibles en este momento.</p>}
+            <Button onClick={() => pay('plan')} loading={busy === 'plan'} disabled={!!busy || !canPay}>
               {busy !== 'plan' && <CreditCard className="h-4 w-4" />}
               <span>Pagar</span>
             </Button>

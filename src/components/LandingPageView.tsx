@@ -589,7 +589,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
                   <span>🚀 PROGRAMA DE CLIENTES FUNDADORES</span>
                 </h3>
                 <p className="text-xs md:text-sm text-slate-300 leading-relaxed">
-                  Los clientes de la primera franja conservan hasta un <strong className="text-brand-cyan">22% de descuento permanente</strong> en su plan Roomia. Tu precio queda protegido mientras mantengas activa tu suscripción.
+                  Los clientes de la primera franja conservan su <strong className="text-brand-cyan">descuento permanente</strong> en su plan Roomia. Tu precio queda protegido mientras mantengas activa tu suscripción.
                 </p>
               </div>
               <Button
@@ -618,7 +618,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
                           <span className="px-2 py-0.5 bg-brand-cyan text-slate-950 font-black text-micro rounded-lg uppercase tracking-wider animate-pulse">Tarifa protegida</span>
                         </div>
                         <h4 className="text-base font-black text-white">Clientes 1 – 20</h4>
-                        <p className="text-micro text-success-400 font-bold">Ahorro hasta 22% permanente</p>
+                        <p className="text-micro text-success-400 font-bold">Tarifa inicial protegida</p>
                       </div>
                       <div className="pt-2.5 border-t border-brand-cyan/20 space-y-1.5 text-xs text-slate-200 font-mono relative z-10">
                         <div className="flex justify-between"><span className="text-slate-400">Roomia 1:</span><span className="font-bold text-white">$29 <span className="text-micro text-slate-400">/mes</span></span></div>
@@ -631,10 +631,10 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-micro font-bold text-slate-400 uppercase font-mono tracking-wider">FRANJA 2 (ACTIVA)</span>
-                          <span className="px-2 py-0.5 bg-slate-800 text-slate-400 font-bold text-micro rounded-lg uppercase">Próxima</span>
+                          <span className="px-2 py-0.5 bg-slate-800 text-slate-400 font-bold text-micro rounded-lg uppercase">Disponible</span>
                         </div>
                         <h4 className="text-base font-bold text-slate-200">Clientes 21 – 50</h4>
-                        <p className="text-micro text-slate-400">Ahorro hasta 12% permanente</p>
+                        <p className="text-micro text-slate-400">Tarifa actual</p>
                       </div>
                       <div className="pt-2.5 border-t border-slate-800 space-y-1.5 text-xs text-slate-300 font-mono">
                         <div className="flex justify-between"><span className="text-slate-500">Roomia 1:</span><span className="font-semibold text-slate-200">$34 <span className="text-micro text-slate-500">/mes</span></span></div>

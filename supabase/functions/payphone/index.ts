@@ -204,6 +204,7 @@ async function preparePlan(req: Request, body: Record<string, unknown>): Promise
   const sriProps = sri ? propiedades.size : 0;
   if (sri && !sriProps) return json(400, { error: "Registra tu propiedad antes de agregar la facturación electrónica." });
   const amount = toCents(planCharge(kind as "plan" | "puesta_en_marcha", plan, units, billing, sriProps, setup));
+  if (!PAYPHONE_TOKEN.trim() || !PAYPHONE_STORE_ID.trim()) return json(503,{error:"El pago en línea todavía no está habilitado."});
   if (body.quoted !== amount) return json(409, {error:"La tarifa cambió. Actualiza la página antes de pagar."});
   if (amount <= 0) return json(500, { error: "No se pudo calcular el monto del plan." });
 
@@ -594,6 +595,7 @@ Deno.serve(async (req) => {
   }
 
   try {
+    if (body.action === "plan_status") return json(200, {ready: !!(PAYPHONE_TOKEN.trim() && PAYPHONE_STORE_ID.trim())});
     if (body.action === "prepare") return await prepare(req, body);
     if (body.action === "prepare_plan") return await preparePlan(req, body);
     if (body.action === "box") return await box(body);

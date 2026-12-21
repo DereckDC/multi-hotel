@@ -179,6 +179,11 @@ export async function fetchBlockedHotels(): Promise<string[]> {
  * Inicia el pago del plan con Payphone: el servidor calcula el monto y se abre la página /pago/<id>.
  * En el APK se abre en el navegador del teléfono (la Cajita no funciona dentro de la app).
  */
+export async function planPaymentReady(): Promise<boolean> {
+  const {data} = await supabase.functions.invoke('payphone', {body: {action: 'plan_status'}});
+  return data?.ready === true;
+}
+
 export async function startPlanPayment(kind: 'plan' | 'puesta_en_marcha', planId: string, billing: Billing, sri = false, setup = false, quoted?: number): Promise<void> {
   const { data, error } = await supabase.functions.invoke('payphone', {
     body: { action: 'prepare_plan', quoted, kind, planId, billing, sri: kind === 'plan' && sri, setup: kind === 'plan' && setup }
