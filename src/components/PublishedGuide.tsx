@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Compass, ArrowUpRight } from 'lucide-react';
+import { Compass } from 'lucide-react';
 
 export const guideEndpoint = import.meta.env.DEV && import.meta.env.VITE_LOCAL_GUIDES === 'true'
   ? '/local-guides' : 'https://club.roomiapms.site/api/guides';
@@ -35,14 +35,16 @@ export function usePublication(hotelId?: string) {
   return result?.hotelId === hotelId ? result : undefined;
 }
 
-export function PublishedGuide({hotelId,compact=false}:{hotelId:string;compact?:boolean}) {
+const InlineGuide = React.lazy(()=>import('./Guide').then(m=>({default:m.InlineGuide})));
+
+export function PublishedGuide({hotelId}:{hotelId:string}) {
   const guide=usePublication(hotelId);
+  if (guide?.error) return <p role="status">No se pudo consultar la guía. Volveremos a intentarlo.</p>;
   if (!guide?.path) return null;
-  return <a className={'flex items-center gap-3 rounded-2xl bg-brand-navy1 p-4 text-white hover:opacity-90 '+(compact?'mx-4 mb-4':'')}
-    href={guide.path} target="_blank" rel="noopener noreferrer">
-    <Compass className="shrink-0 text-brand-cyan" />
-    <span className="flex-1"><strong className="block">Guía turística · {guide.city}</strong>
-      <span className="text-sm">Tu alojamiento, lugares y beneficios de la zona</span></span>
-    <ArrowUpRight className="shrink-0"/>
-  </a>
+  return <section className="overflow-hidden rounded-2xl border border-neutral-200">
+    <h4 className="flex items-center gap-2 bg-brand-navy1 p-4 text-white"><Compass size={19}/>Guía turística · {guide.city}</h4>
+    <React.Suspense fallback={<p className="p-4">Cargando guía…</p>}>
+      <InlineGuide key={guide.path} link={guide.path.slice(6)}/>
+    </React.Suspense>
+  </section>
 }

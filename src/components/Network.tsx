@@ -1,3 +1,4 @@
+import { stayProgram } from "./stay.mjs";
 import { SelectPicker } from "./ui/SelectPicker";
 import { Reviews } from "./Reviews";
 import React, { useEffect, useState } from "react";
@@ -9,7 +10,7 @@ const phases: any = {
   cancelled: "Cancelada",
   pending: "Por confirmar",
 };
-export function Network({ request, origin = "", Business, reservation, fixedHotel }: any) {
+export function Network({ request, origin = "", Business, reservation, fixedHotel, guestView }: any) {
   const [data, D] = useState<any>(),
     [id, I] = useState(fixedHotel || ""),
     [error, E] = useState(""),
@@ -27,7 +28,8 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
     M("");
     try {
       const call = (a: string, v: any = {}) =>
-        request({ hotel: id, ...v, action: a });
+        request({ hotel: id, ...v, action: a,
+          ...(guestView && a === "read" ? (reservation ? {reservation} : {accountOnly:true}) : {}) });
       const r = await call(action, p);
       if (
         action === "desk" &&
@@ -36,7 +38,7 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
         return r;
       const d = action === "read" ? r : await call("read");
       if (rev !== revision.current) return;
-      const hotel =
+      const hotel = fixedHotel ||
         d.stays.find((x: any) => x.id === reservation)?.hotel ||
         p.select ||
         id ||
@@ -57,7 +59,7 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
   }
   useEffect(() => {
     void run();
-    if (Business || fixedHotel) return;
+    if (!guestView && (Business || fixedHotel)) return;
     const sync = () => { void run(); };
     window.addEventListener("roomia:changed", sync);
     window.addEventListener("focus", sync);
@@ -67,12 +69,31 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
     };
   }, []);
   useEffect(() => {
-    if (!data?.stays.some((t: any) => t.state === "held")) return;
+    if (guestView || !data?.stays.some((t: any) => t.state === "held")) return;
     const timer = setInterval(() => {
       if (!document.hidden) void run();
     }, 15000);
     return () => clearInterval(timer);
   }, [data, busy]);
+  if (guestView) {
+    const program = stayProgram(data,reservation,fixedHotel);
+    const wallet = program && data?.rewards?.find((r:any)=>r.shop===program.shop);
+    return <div className="netRoot">
+      {error ? <p role="status">Club no está disponible. <button type="button" onClick={()=>run()}>Reintentar</button></p>
+        : !data ? <p role="status">Consultando Club…</p>
+        : !reservation ? <AccountLink data={data} request={request} origin={origin}/>
+        : data.unavailable ? <p>Este alojamiento no tiene beneficios disponibles para esta reserva.</p>
+        : !data.member ? <p>Vincula Roomia Club desde Mi perfil para ver tus beneficios. Puedes utilizar otro correo.</p>
+        : !program ? <p>No hay beneficios disponibles para esta reserva.</p>
+        : <div className="space-y-2 text-sm">
+          <p className="font-semibold">{program.name} · {program.balance} {program.mode==='point'?'puntos':'sellos'}</p>
+          <progress className="w-full accent-teal-700" value={Math.max(0,program.balance)} max={program.goal} aria-label="Progreso para obtener el premio"/>
+          <p>{program.balance>=program.goal?'Premio disponible':'Próximo premio'} · {program.prize} ({program.goal} {program.mode==="point"?"puntos":"sellos"})</p>
+          {wallet?.coupons?.map((title:string,i:number)=><p key={i}>Cupón · {title}</p>)}
+          <p className="text-xs text-neutral-600">Acumula y canjea solo en {program.name}. Genera el código de canje en Club y preséntalo en recepción.</p>
+        </div>}
+    </div>
+  }
   const url = (shop: string) => origin + "/?club=" + shop;
   return (
     <section className="netRoot">
@@ -116,7 +137,7 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
               <div className="netBox">
                 <small>
                   {h.city} ·{" "}
-                  {h.pool ? "Saldo compartido de marca" : "Programa del hotel"}
+                  {"Programa del hotel"}
                 </small>
                 <h3>{h.name}</h3>
                 <Reviews
@@ -140,7 +161,7 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
                   · Servicios aparte mediante QR
                 </p>
                 <a
-                  href={url(h.pool || h.shop)}
+                  href={url(h.shop)}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -173,47 +194,14 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
               </div>
               {data.role === "owner" && (
                 <details className="netBox">
-                  <summary>Saldo de marca y valor del premio</summary>
+                  <summary>Valor del premio</summary>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       const f = new FormData(e.currentTarget);
-                      const target = f.get("target");
-                      run(
-                        target ===
-                          (data.hotels.find((x: any) => x.shop === h.pool)
-                            ?.id || id)
-                          ? "discount"
-                          : "pool",
-                        {
-                          target,
-                          discount: Math.round(Number(f.get("amount")) * 100),
-                        },
-                      );
+                      run("discount",{discount:Math.round(Number(f.get("amount"))*100)});
                     }}
                   >
-                    <label>
-                      Usar programa de la misma marca
-                      <SelectPicker
-                        label="Programa de la marca"
-                        name="target"
-                        defaultValue={
-                          data.hotels.find((x: any) => x.shop === h.pool)?.id ||
-                          id
-                        }
-                      >
-                        {data.hotels.map((x: any) => (
-                          <option key={x.id} value={x.id}>
-                            {x.name}
-                          </option>
-                        ))}
-                      </SelectPicker>
-                    </label>
-                    <p>
-                      Elige el propio hotel para mantener saldo separado. Solo
-                      se agrupan estadías y se configura antes de acumular
-                      saldo.
-                    </p>
                     <label>
                       Descuento en USD al gastar la meta en una reserva
                       <input
@@ -286,7 +274,7 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Aliados cercanos ↗
+                        Explorar en Discover ↗
                       </a>
                       {data.demo && t.linked && t.state === "pending" && (
                         <form
@@ -473,19 +461,11 @@ function AccountLink({ data, origin, request }: any) {
     } catch (err: any) { setNotice(err.message); }
   }
   return <div className="netBox">
-    <h3>Cuentas vinculadas</h3>
+
     {data.member ? <>
       <p>Roomia Club · {data.clubEmail} · {data.member}</p>
       <button type="button" onClick={disconnect}>Desvincular Club</button>
-      {data.rewards?.map((r: any) => <details key={r.shop}>
-        <summary>{r.name} · {r.balance} {r.mode === "point" ? "puntos" : "sellos"}</summary>
-        <p>Cupones disponibles · {r.coupons.join(", ") || "Ninguno"}</p>
-        <b>Últimos movimientos</b>
-        {r.movements.map((m: any, i: number) => <p key={i}>
-          {new Date(m.stamp).toLocaleDateString("es-EC")} · {m.action} · {m.delta > 0 ? "+" : ""}{m.delta}
-        </p>)}
-        <a href={origin + "/?club=" + encodeURIComponent(r.shop)} target="_blank" rel="noreferrer">Ver en Club ↗</a>
-      </details>)}
+
     </> : <>
       <p>La vinculación es opcional. Puedes usar correos distintos y explorar el mapa sin vincularte.</p>
       <p>Al continuar, Club mostrará tu correo de PMS para que confirmes ambas cuentas.</p>

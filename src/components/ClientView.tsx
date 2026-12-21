@@ -1,4 +1,3 @@
-import { PublishedGuide } from "./PublishedGuide";
 import { reservedRoomsOn } from '../utils/availability';
 import { HotelOpinions } from "./HotelOpinions";
 import {RentalRequests} from './RentalRequests';
@@ -6,6 +5,7 @@ import {monthly,activeExtras,propertyRoom} from "../utils/bookingFlow";
 import {hotelPoint,mapLink} from "../mapPoint.mjs";
 import { TourismNetwork } from './TourismNetwork';
 import {MapsReviews} from "./MapsReviews";
+import { paymentSummary } from "./stay.mjs";
 import { GuestBookings } from "./GuestBookings";
 /**
  * @license
@@ -662,7 +662,7 @@ export default function ClientView({
   React.useEffect(() => { setRoomPage(1); }, [selectedHotelId, showOnlyAvailableRooms, roomMaxPrice, roomCapacity, roomTypeFilter, roomSortOrder]);
   React.useEffect(() => { setCatalogPage(1); }, [activeTab, catalogList.length]);
 
-  const myReservations = reservations.filter(r => r.guestId === activeUser.id && !r.eliminadaPorCliente);
+  const myReservations = React.useMemo(() => paymentSummary(reservations.filter(r => r.guestId === activeUser.id && !r.eliminadaPorCliente), transactions), [reservations,activeUser.id,transactions]);
 
   // Calculate booking cost
   const getNightsCount = () => {
@@ -1965,7 +1965,6 @@ export default function ClientView({
                 </div>
               )}
 
-              {activeHotel && <PublishedGuide hotelId={activeHotel.id} />}
               {/* Información de estadía y mapa, justo debajo de la galería */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm space-y-3">
@@ -1973,19 +1972,19 @@ export default function ClientView({
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-xl bg-neutral-50 p-2.5">
                       <span className="block text-micro font-semibold uppercase tracking-wider text-neutral-500">Check-in</span>
-                      <span className="block text-sm font-bold text-brand-navy1">{activeHotel?.horarios.checkIn} hrs</span>
+                      <span className="block text-sm font-bold text-brand-navy1">{activeHotel?.horarios?.checkIn} hrs</span>
                     </div>
                     <div className="rounded-xl bg-neutral-50 p-2.5">
                       <span className="block text-micro font-semibold uppercase tracking-wider text-neutral-500">Check-out</span>
-                      <span className="block text-sm font-bold text-brand-navy1">{activeHotel?.horarios.checkOut} hrs</span>
+                      <span className="block text-sm font-bold text-brand-navy1">{activeHotel?.horarios?.checkOut} hrs</span>
                     </div>
                   </div>
                   <div>
                     <span className="block text-micro font-semibold uppercase tracking-wider text-neutral-500">Contacto de reservas</span>
-                    {activeHotel?.contacto.email && (
+                    {activeHotel?.contacto?.email && (
                       <a href={`mailto:${activeHotel.contacto.email}`} className="block truncate text-sm font-semibold text-brand-navy1 hover:underline">{activeHotel.contacto.email}</a>
                     )}
-                    {activeHotel?.contacto.telefono && (
+                    {activeHotel?.contacto?.telefono && (
                       <a href={`tel:${activeHotel.contacto.telefono}`} className="block text-sm text-neutral-500 hover:underline">{activeHotel.contacto.telefono}</a>
                     )}
                   </div>
@@ -2465,15 +2464,15 @@ export default function ClientView({
           ) : (
             <>
               <div>
-                <h3 className="text-xl font-semibold text-neutral-800">Mi Expediente de Huésped</h3>
-                <p className="text-xs text-neutral-400">Administra tus reservas, muestra el código QR en recepción para el check-in y descarga tu pre-factura en PDF.</p>
+                <h3 className="text-xl font-semibold text-neutral-800">Mis reservas</h3>
+                <p className="text-xs text-neutral-400">Elige una reserva para consultar los detalles de tu estadía.</p>
               </div>
 
               {isLoading ? (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2.5 p-3.5 bg-gradient-to-r from-teal-50/90 via-info-50/70 to-teal-50/90 border border-teal-200/80 rounded-2xl text-xs text-teal-800 shadow-sm">
                     <Loader2 className="w-4 h-4 text-teal-600 animate-spin shrink-0" />
-                    <span className="font-semibold">Cargando reservaciones y expedientes...</span>
+                    <span className="font-semibold">Cargando reservas…</span>
                   </div>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {[1, 2].map(item => (
@@ -2553,6 +2552,7 @@ export default function ClientView({
                           <span>Del {res.fechaEntrada} al {res.fechaSalida}</span>
                         </div>
 
+                        {hotel?.horarios?.checkIn && hotel.horarios.checkOut && <p className="text-xs text-neutral-500">Entrada {hotel.horarios.checkIn} · Salida {hotel.horarios.checkOut}</p>}
                         {res.serviciosAdicionales.length > 0 && (
                           <p className="text-micro text-neutral-400 leading-normal truncate">
                             Extras: {res.serviciosAdicionales.join(', ')}
@@ -2578,7 +2578,6 @@ export default function ClientView({
                       </div>
                     )}
 
-                    <PublishedGuide hotelId={res.hotelId} compact />
                     {/* Bottom active toolbar */}
                     <div className="p-4 bg-neutral-50/50 border-t border-neutral-100 flex flex-wrap gap-3 items-center justify-between text-xs">
                       <div>
@@ -2601,7 +2600,7 @@ export default function ClientView({
                           <span>Pre-Factura / QR</span>
                         </Button>
 
-                        {(res.estado === 'pendiente' || (res.estado === 'confirmada' && res.montoPendiente !== undefined && res.montoPendiente > 0)) && (
+                        {(res.estado === 'pendiente' || (['confirmada','ocupada'].includes(res.estado) && !('paymentMismatch' in res) && (res.montoPendiente ?? 0) > 0)) && (
                           <>
                             {renderOnlinePayButtons(res, 'sm')}
                             {res.reservationType!=='alquiler_mensual'&&<Button
@@ -2678,6 +2677,11 @@ export default function ClientView({
                           )
                         )}
 
+                        {res.estado === 'finalizada' && hotel && visibleListing(hotel) && hotel.estado !== 'inactivo' && <Button variant="secondary" size="sm" onClick={()=>{
+                          setActiveTab(['casa','departamento'].includes(hotel.tipoEstablecimiento || '') ? 'properties' : 'explore');
+                          setSelectedHotelId(hotel.id);
+                          onOpenHotelChange?.(hotel.id);
+                        }}>Volver a reservar</Button>}
                         {res.estado === 'finalizada' && (() => {
                           const hasReviewed = reviews?.some(r => r.reservationId === res.id);
                           if (hasReviewed) {

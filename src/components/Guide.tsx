@@ -1,5 +1,7 @@
+import { GuideShops } from "./GuideShopPicker";
+import { guideCategory, guideShops } from "./guideShops.mjs";
 import { guideEndpoint } from "./PublishedGuide";
-import {hotelPoint,mapLink} from "../mapPoint.mjs";
+import {hotelPoint,mapLink,pair} from "../mapPoint.mjs";
 import { MapsReviews } from "./MapsReviews";
 import { Reviews } from "./Reviews";
 import { alreadyAllowed, invitations } from "./geo.mjs";
@@ -17,6 +19,7 @@ import {
   MapPin,
   Phone,
   MessagesSquare,
+  Store,
   Star,
   ArrowUpRight,
   ChevronLeft,
@@ -56,6 +59,8 @@ type Guide = {
   review: string;
   ssid: string;
   items: Item[];
+  selectedShops?: string[];
+  guidePoint?: {lat:number;lng:number};
 };
 type RecordGuide = {
   content: Guide;
@@ -79,6 +84,7 @@ const icons = [
   Phone,
   MessagesSquare,
   Star,
+  Store,
 ];
 const labels = [
   ["Conexión Wi-Fi", "Wi-Fi access"],
@@ -93,6 +99,7 @@ const labels = [
   ["Emergencias", "Emergencies"],
   ["Contactar al anfitrión", "Contact your host"],
   ["Dejar una reseña", "Leave a review"],
+  ["Otros negocios", "Other shops and services"],
 ];
 const searches = [
   "",
@@ -140,19 +147,27 @@ function fromHotel(h: Hotel): Guide {
 }
 const clubOrigin = "https://club.roomiapms.site";
 function useListings() {
-  const [rows, setRows] = useState<any[]>([]);
+  const [state, set] = useState({directory: [] as any[], loading:true, failed:false});
   useEffect(() => {
-    const reload = () =>
-      clubOrigin &&
-      fetch(clubOrigin + "/directory")
-        .then((r) => r.json())
-        .then(setRows)
-        .catch(() => setRows([]));
-    reload();
+    let current = 0;
+    const reload = async () => {
+      const id = ++current;
+      try {
+        const r = await fetch(clubOrigin + "/directory", {cache:"no-store", signal:AbortSignal.timeout(15000)});
+        if (!r.ok) throw Error();
+        const directory = await r.json();
+        if (!Array.isArray(directory)) throw Error();
+        if (id === current) set({directory, loading:false, failed:false});
+      } catch {
+        if (id === current) set({directory:[], loading:false, failed:true});
+      }
+    };
+    void reload();
     const timer = setInterval(reload, 60000);
-    return () => clearInterval(timer);
+    window.addEventListener("focus", reload);
+    return () => { current++; clearInterval(timer); window.removeEventListener("focus", reload); };
   }, []);
-  return rows;
+  return state;
 }
 function Sea() {
   return (
@@ -187,7 +202,10 @@ async function guideHash(token:string){
  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token.toLowerCase()));
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 }
-export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
+export function InlineGuide({link}:{link:string}) {
+  return <GuestGuide link={link} rpc={rpc} embedded/>;
+}
+export function GuestGuide({ link, rpc, embedded=false }: { link: string; rpc: RequestGuide; embedded?:boolean }) {
   const [g, set] = useState<Guide>(),
     [lang, L] = useState(0),
     [cat, C] = useState(-1),
@@ -207,9 +225,9 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
     return ()=>{mounted=false};
   },[cat,link]);
 
-  const directory = useListings();
+  const { directory } = useListings();
   const [near, N] = useState<any>();
-  useEffect(() => alreadyAllowed(N), []);
+  useEffect(() => embedded ? undefined : alreadyAllowed(N), [embedded]);
   const once = useRef(false);
   const t = (a: string, b: string) => (lang ? b : a);
   const send = (action: string, value = "") =>
@@ -223,35 +241,24 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
     }
   }, []);
   useEffect(() => {
+    if(embedded)return;
     document.documentElement.lang = lang ? "en" : "es";
     if (g) document.title = g.name + " · " + t("Guía", "Guide");
   }, [g, lang]);
   if (!g)
     return (
-      <main className="rg-shell">
+      <div className="rg-shell rg-loading">
         <p role="status">{error || "Roomia · …"}</p>
-      </main>
+      </div>
     );
-  const sponsors = directory.filter(
-    (v) =>
-      v.sponsored &&
-      v.city.trim().toLowerCase() === g.city.trim().toLowerCase(),
-  );
+  const sponsors = guideShops(directory, g.city, g.selectedShops, g.name);
   const listFor = (category:number):Item[] => [
     ...g.items.filter(
       (i) => i.cat === 3 && !i.ad && !i.id.startsWith("dc-") && !i.url,
     ),
     ...sponsors.map((p) => ({
       id: "dc-" + p.shop,
-      cat: /tour|experiencia|alojamiento/i.test(p.category)
-        ? 5
-        : /taxi|transporte/i.test(p.category)
-          ? 4
-          : /farmacia/i.test(p.category)
-            ? 7
-            : /supermercado/i.test(p.category)
-              ? 6
-              : 2,
+      cat: guideCategory(p.category),
       name: p.name,
       es: p.description,
       en: p.category + " · " + p.address,
@@ -272,13 +279,13 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
     W("");
     P("");
     M("");
-    window.scrollTo(0, 0);
+    if (!embedded) window.scrollTo(0, 0);
     listFor(i)
       .forEach((a) => void send("show", a.id).catch(() => {}));
   }
   return (
-    <main
-      className="rg-shell"
+    <section lang={lang ? "en" : "es"}
+      className={embedded ? "rg-shell rg-inline" : "rg-shell"}
       style={{ "--tint": g.color } as React.CSSProperties}
     >
       <div className="rg-page">
@@ -328,7 +335,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                 <ArrowUpRight size={22} />
               </a>
             )}
-            <a className="rg-pill" href={clubOrigin + "/?club"} target="_blank" rel="noreferrer">
+            {!embedded && <><a className="rg-pill" href={clubOrigin + "/?club"} target="_blank" rel="noreferrer">
               {t("Mi tarjeta, beneficios y cupones", "My card, rewards and coupons")} ↗
             </a>
             {invitations(sponsors, near).map((p: any) => (
@@ -341,8 +348,11 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                 {p.name}? · {t("Abrir Club", "Open Club")}
               </a>
             ))}
+            </>}
             <div className="rg-tiles">
               {labels.map((l, i) => {
+                if (embedded && i === 11) return null;
+                if (i === 12 && !sponsors.some(p => guideCategory(p.category) === 12)) return null;
                 const Icon = icons[i];
                 return (
                   <button key={i} onClick={() => open(i)}>
@@ -352,8 +362,8 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                 );
               })}
             </div>
-            {!!sponsors.length && <h2>{t("Negocios y beneficios en ", "Shops and rewards in ")}{g.city}</h2>}
-            {sponsors.map((p) => (
+            {!embedded && !!sponsors.length && <h2>{t("Negocios y beneficios de la zona", "Local shops and rewards")}</h2>}
+            {!embedded && sponsors.map((p) => (
               <section className="rg-sponsor" key={p.shop}>
                 <a
                   className="rg-row"
@@ -451,7 +461,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                   {(lang ? g.english : g.info) || nothing}
                 </p>
               )}
-              {cat >= 2 && cat <= 7 && (
+              {((cat >= 2 && cat <= 7) || cat === 12) && (
                 <>
                   {list
                     .filter(
@@ -484,7 +494,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                       </article>
                     ))}
                   {btn(
-                    maps(searches[cat] + " " + g.city),
+                    maps((searches[cat] || "negocios") + " " + g.city),
                     t("Buscar en el mapa", "Search on map"),
                   )}
                 </>
@@ -535,7 +545,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
           </p>
         </footer>
       </div>
-    </main>
+    </section>
   );
 }
 export function GuideEditor({
@@ -546,6 +556,7 @@ export function GuideEditor({
   rpc: RequestGuide;
 }) {
   const [g, set] = useState<Guide>(() => fromHotel(hotel)),
+    [reference, setReference] = useState(""),
     [wifi, W] = useState(""),
     [saved, S] = useState<RecordGuide | null>(null),
     [busy, B] = useState(true),
@@ -553,8 +564,10 @@ export function GuideEditor({
     [notice, N] = useState(""),
     [qr, Q] = useState(""),
     [ready, R] = useState(false);
-  const directory = useListings();
+  const { directory, loading, failed } = useListings();
   const url = saved?.token ? location.origin + "/guia/" + saved.token : "";
+  const marker = hotelPoint(hotel);
+  const fallback = marker ? undefined : pair(reference) || undefined;
   useEffect(() => {
     if (url) QRCode.toDataURL(url, { width: 720, margin: 4 }).then(Q);
   }, [url]);
@@ -562,6 +575,8 @@ export function GuideEditor({
     S(r);
     if (r) {
       set(r.content);
+      const pin = r.content.guidePoint;
+      setReference(pin ? pin.lat + ", " + pin.lng : "");
       W(r.wifi);
     }
     R(true);
@@ -577,6 +592,10 @@ export function GuideEditor({
       .finally(() => B(false));
   }, [hotel.id]);
   async function save(published: boolean, rotate = false) {
+    if (!marker && reference.trim() && !fallback) {
+      E("Revisa las coordenadas de la guía o deja el campo vacío.");
+      return;
+    }
     if (
       g.items.some((i) => !i.name.trim() || !i.es.trim() || !i.en.trim()) ||
       !g.city.trim() ||
@@ -605,7 +624,7 @@ export function GuideEditor({
     try {
       const r = await rpc("guide_manage", {
         h: hotel.id,
-        changes: { published, rotate: rotate ? "yes" : "no", content: g, wifi },
+        changes: { published, rotate: rotate ? "yes" : "no", content: {...g, guidePoint: fallback}, wifi },
       });
       accept(r);
       if(r?.token && !guideEndpoint.startsWith("/")){
@@ -620,7 +639,7 @@ export function GuideEditor({
       B(false);
     }
   }
-  function field(k: keyof Omit<Guide, "items">, l: string, kind = "text") {
+  function field(k: keyof Omit<Guide, "items" | "guidePoint" | "selectedShops">, l: string, kind = "text") {
     const props = {
       value: g[k],
       onChange: (
@@ -694,20 +713,16 @@ export function GuideEditor({
             </button>
           </div>
         )}
-        <h2>Recomendaciones</h2>
-        <a className="rg-pill" href={clubOrigin + "/?panel"} target="_blank" rel="noreferrer">Gestionar negocios en Roomia Club ↗</a>
-        <p>
-          Los negocios aprobados con patrocinio activo de {g.city} aparecen
-          automáticamente.{" "}
-          {directory
-            .filter((p) => p.sponsored && p.city.trim().toLowerCase() === g.city.trim().toLowerCase())
-            .map((p) => p.name)
-            .join(" · ")}
-        </p>
-        <p>
-          Solo se publican manualmente playas sin publicidad ni enlaces
-          comerciales.
-        </p>
+        {!marker && <label>Ubicación del alojamiento para esta guía
+          <input placeholder="Latitud, longitud" value={reference}
+            onChange={e => {setReference(e.target.value); N(""); E("");}} />
+          <small>Copia las coordenadas de Google Maps para ordenar los negocios por cercanía. La ficha del alojamiento seguirá igual.</small>
+        </label>}
+        <GuideShops name={g.name} hotel={fallback ? {...hotel, coordenadas:fallback} : hotel} city={g.city} directory={directory} labels={labels}
+          selection={g.selectedShops} loading={loading} failed={failed}
+          change={selectedShops => { set({...g,selectedShops}); N(""); }} />
+        <h2>Playas</h2>
+        <p>Añade lugares de interés sin publicidad ni enlaces comerciales.</p>
         <div className="rg-add">
           {labels.slice(3, 4).map((l, i) => (
             <button

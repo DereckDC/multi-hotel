@@ -111,10 +111,11 @@ export function RoomiaBenefits({
     >
       <summary className="font-semibold cursor-pointer">
         Roomia Club ·{" "}
-        {staff ? "Alianzas y saldo de marca" : "Mis beneficios y aliados"}
+        {staff ? "Programa del establecimiento" : reservation ? "Mis beneficios" : "Cuentas vinculadas"}
       </summary>
       {open && (
         <Network
+          guestView={!staff}
           origin={origin}
           reservation={reservation}
           request={request}

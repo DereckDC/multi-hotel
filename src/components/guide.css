@@ -363,3 +363,29 @@ button.rg-pill[aria-pressed="true"],
 .rg-shell .rg-discover small {display:block;color:#def7ff;font-size:.87rem;line-height:1.45;margin-top:3px;font-weight:500}
 .rg-shell .rg-discover svg {color:#66e2ff;flex-shrink:0}
 .rg-shell .rg-discover:hover {background:#084d75}
+
+.rg-edit .rg-picks { display:grid; gap:12px; margin:24px 0; min-width:0 }
+.rg-picks .rg-row { gap:8px }
+.rg-picks .rg-group { border:1px solid #dbe6e7; border-radius:16px; padding:14px; background:#fff }
+.rg-picks .rg-group > .rg-row { color:#102b45; font-size:15px }
+.rg-picks .rg-group > .rg-row span { color:#0c665c; background:#e5f6f3; padding:3px 10px; border-radius:20px; font-size:12px }
+.rg-picks .rg-group > p { margin:8px 0 0 }
+.rg-picks .rg-choice { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 8px; border-top:1px solid #e8efef; cursor:pointer }
+.rg-picks .rg-choice:first-of-type { margin-top:12px }
+.rg-picks .rg-choice:has(:checked) { background:#f1fbf9 }
+.rg-picks .rg-choice input { width:18px; height:18px; accent-color:#08675d }
+.rg-picks .rg-choice span span { display:block; font-weight:400; color:#536a73; margin-top:2px }
+.rg-picks .rg-choice b { color:#08675d; font-size:13px; font-variant-numeric:tabular-nums }
+.rg-picks > a { justify-self:start }
+@media(max-width:520px){
+  .rg-picks .rg-choice {grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+  .rg-picks .rg-choice b {grid-column:2}
+  .rg-picks .rg-group {padding:12px}
+}
+
+.rg-shell.rg-inline,.rg-shell.rg-loading {min-height:0;padding:14px}
+.rg-inline .rg-page>header {padding:0 0 12px;flex-wrap:wrap}
+.rg-inline .rg-hero {display:none}
+.rg-inline .rg-tiles {grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:8px}
+.rg-inline .rg-tiles button {min-width:0;padding:10px 4px;font-size:13px}
+.rg-inline .rg-discover {margin:0 0 12px}
