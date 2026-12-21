@@ -46,7 +46,7 @@ export const PAGES: Record<'home' | 'landing' | 'terminos' | 'privacidad' | 'can
   },
   landing: {
     title: 'Roomia PMS | Software para anfitriones: calendario de Airbnb, Booking y reservas directas',
-    description: 'Un solo calendario para Airbnb, Booking y reservas directas, check-in con QR, cobros en línea y facturación electrónica del SRI. 15 días de prueba gratis.',
+    description: 'Un solo calendario para Airbnb, Booking y reservas directas, check-in con QR, cobros en línea y facturación electrónica del SRI. 15 días sin cuota de suscripción.',
     path: '/landingpage'
   },
   terminos: {
