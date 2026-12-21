@@ -654,6 +654,9 @@ export default function ClientView({
     };
   }, []);
   const reservedToday = React.useMemo(() => reservedRoomsOn(reservations, roomDay), [reservations, roomDay]);
+  const roomPager = (
+    <Pager page={safeRoomPage} pageSize={ROOMS_PER_PAGE} total={roomsInActiveHotel.length} onChange={setRoomPage} scrollToId="habitaciones-listado" noun="habitaciones" />
+  );
   const pagedRooms = roomsInActiveHotel.slice((safeRoomPage - 1) * ROOMS_PER_PAGE, safeRoomPage * ROOMS_PER_PAGE);
   React.useEffect(() => { setRoomPage(1); }, [selectedHotelId, showOnlyAvailableRooms, roomMaxPrice, roomCapacity, roomTypeFilter, roomSortOrder]);
   React.useEffect(() => { setCatalogPage(1); }, [activeTab, catalogList.length]);
@@ -2292,6 +2295,7 @@ export default function ClientView({
                       </div>
                     ) : (
                       <>
+                        {roomPager}
                         {pagedRooms.map(room => {
                         const showStatus = room.estado !== 'disponible' && (room.estado !== 'reservado' || reservedToday.has(room.id));
                         const isBookable = room.estado !== 'mantenimiento' && !hotelBlocked;
@@ -2381,7 +2385,7 @@ export default function ClientView({
                           </motion.div>
                         );
                       })}
-                        <Pager page={safeRoomPage} pageSize={ROOMS_PER_PAGE} total={roomsInActiveHotel.length} onChange={setRoomPage} scrollToId="habitaciones-listado" noun="habitaciones" />
+                        {roomPager}
                       </>
                     )}
                   </div>
