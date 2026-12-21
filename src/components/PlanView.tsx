@@ -219,7 +219,7 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
           </div>
           <div>
             <span className="block text-micro font-semibold uppercase tracking-wider text-neutral-500">
-              {sub?.status === 'prueba' && !sub.currentPeriodEnd ? 'Prueba hasta' : 'Pagado hasta'}
+              {sub?.status === 'prueba' && !sub.currentPeriodEnd ? 'Periodo inicial hasta' : 'Pagado hasta'}
             </span>
             <span className="block text-base font-bold text-brand-navy1">{longDate(sub ? paidUntil(sub) : null)}</span>
             {left !== null && (

@@ -131,7 +131,7 @@ export function daysLeft(s: SubscriptionDates | null | undefined, now: number = 
 export const canOperate = (status: EffectiveStatus): boolean => status !== 'suspendida' && status !== 'cancelada';
 
 export const STATUS_LABEL: Record<EffectiveStatus, string> = {
-  prueba: 'En prueba',
+  prueba: 'Periodo inicial',
   activa: 'Al día',
   vencida: 'Vencida',
   suspendida: 'Suspendida',

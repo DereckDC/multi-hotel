@@ -120,7 +120,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
       ? `plan anual, ${usd(annualPrice(selectedPlan.price))} al año`
       : `plan mensual, ${usd(selectedPlan.price)} al mes`;
     openWhatsApp(
-      `Hola, quiero empezar la prueba gratis de ${TRIAL_DAYS} días del plan ${selectedPlan.name} (${periodo}). ` +
+      `Hola, quiero empezar el periodo inicial de ${TRIAL_DAYS} días del plan ${selectedPlan.name} (${periodo}). ` +
       `Entiendo que incluye un pago único de ${usd(SETUP_FEE)} por la carga de mis unidades y la capacitación de mi personal.` +
       `${wantsInvoice ? ` También quiero el módulo de facturación electrónica del SRI (${annual ? `${usd(12 * selectedPlan.invoice)} al año` : `${usd(selectedPlan.invoice)} al mes`} por propiedad).` : ''}` +
       `${referido.trim() ? ` Me recomendó ${referido.trim()}.` : ''}`
@@ -433,7 +433,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
 
           <div className="lg:col-span-5 flex flex-col justify-center space-y-5 bg-slate-950/70 p-6 md:p-7 rounded-2xl border border-brand-cyan/25 shadow-xl text-center lg:text-left">
             <div className="space-y-2.5">
-              <h3 className="text-xl md:text-2xl font-display font-black text-white leading-tight">Prueba Roomia con tu propio alojamiento</h3>
+              <h3 className="text-xl md:text-2xl font-display font-black text-white leading-tight">Empieza a gestionar tu alojamiento con Roomia</h3>
               <p className="text-sm text-slate-300 leading-relaxed">
                 En una demo de 15 minutos conectamos tu calendario de Airbnb o Booking y te mostramos el panel con tus habitaciones y tarifas reales. Sin tarjeta y sin compromiso.
               </p>
@@ -459,7 +459,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
             <h2 className="text-3xl md:text-5xl font-display font-black text-white">Planes y precios</h2>
             <p className="text-slate-400 max-w-2xl mx-auto">Todos los planes incluyen las mismas funciones. Cambian las propiedades, las unidades incluidas y el nivel de soporte.</p>
             <p className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-success-500/10 border border-success-400/30 text-success-300 text-xs font-bold">
-              <Clock className="w-3.5 h-3.5" /> {TRIAL_DAYS} días de prueba gratis en cualquier plan
+              <Clock className="w-3.5 h-3.5" /> {TRIAL_DAYS} días sin cuota de suscripción en cualquier plan
             </p>
           </div>
 
@@ -531,7 +531,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
           {/* Qué incluye empezar */}
           <div className="grid sm:grid-cols-3 gap-4 max-w-5xl mx-auto">
             {[
-              { i: Clock, t: `${TRIAL_DAYS} días de prueba gratis`, d: 'Usa Roomia con todas sus funciones antes de pagar tu primera suscripción.', c: 'text-success-300 bg-success-500/10' },
+              { i: Clock, t: `${TRIAL_DAYS} días sin cuota de suscripción`, d: 'Usa Roomia con todas sus funciones antes de pagar tu primera suscripción.', c: 'text-success-300 bg-success-500/10' },
               { i: Wrench, t: `Puesta en marcha: ${usd(SETUP_FEE)} único`, d: 'Cargamos la información de tus unidades en la plataforma y capacitamos a tu personal.', c: 'text-brand-cyan bg-brand-cyan/10' },
               { i: ShieldCheck, t: 'Cobros claros', d: 'Los pagos con tarjeta en línea tienen una tarifa del 5 %. El efectivo y la transferencia en recepción no pagan nada.', c: 'text-warning-300 bg-warning-500/10' }
             ].map(({ i: Icon, t, d, c }) => (
@@ -694,7 +694,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
             <ol className="grid sm:grid-cols-3 gap-3 mt-6">
               {[
                 ['1', 'Recomiendas', 'Le hablas de Roomia a otro anfitrión.'],
-                ['2', 'Se suscribe', 'Pide su prueba gratis y dice que va de tu parte.'],
+                ['2', 'Se suscribe', 'Elige su plan e indica que va de tu parte.'],
                 ['3', 'Ambos ganan', 'Tú, 1 mes gratis; él, sin el pago de puesta en marcha.']
               ].map(([n, t, d]) => (
                 <li key={n} className="flex gap-3 p-3.5 bg-slate-950/60 border border-slate-800 rounded-2xl">
@@ -807,7 +807,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-300">Prueba gratis de {TRIAL_DAYS} días</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-success-300">{TRIAL_DAYS} días sin cuota de suscripción</p>
                   <h3 id="plan-dialog-title" className="text-2xl font-black text-white mt-1">{selectedPlan.name}</h3>
                   <p className="text-xs text-slate-400 mt-0.5">
                     {selectedPlan.props === 1 ? '1 propiedad' : `Hasta ${selectedPlan.props} propiedades`} · {selectedPlan.units} unidades incluidas
@@ -820,11 +820,11 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
 
               <div className="rounded-2xl border border-slate-800 divide-y divide-slate-800 text-sm">
                 <div className="flex justify-between gap-4 p-3.5">
-                  <span className="text-slate-300">Prueba gratis</span>
+                  <span className="text-slate-300">Periodo inicial</span>
                   <span className="font-bold text-success-300">{TRIAL_DAYS} días</span>
                 </div>
                 <div className="flex justify-between gap-4 p-3.5">
-                  <span className="text-slate-300">Después de la prueba</span>
+                  <span className="text-slate-300">Después del periodo inicial</span>
                   <span className="font-bold text-white text-right">
                     {usd(shown(selectedPlan.price))} {per}
                     {annual && <span className="block text-micro font-medium text-slate-400">equivale a {usd(annualPerMonth(selectedPlan.price))} / mes</span>}
@@ -860,7 +860,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
               >
                 <MessageCircle className="w-5 h-5" /> Continuar por WhatsApp
               </button>
-              <p className="text-micro text-slate-500 text-center">Te escribimos para coordinar la puesta en marcha y el inicio de tu prueba.</p>
+              <p className="text-micro text-slate-500 text-center">Te escribimos para coordinar la puesta en marcha y el inicio de tu suscripción.</p>
             </motion.div>
           </motion.div>
         )}
