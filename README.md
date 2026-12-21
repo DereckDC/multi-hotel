@@ -209,3 +209,9 @@ npm run cap:open
 ## 📄 Licencia
 
 Este proyecto se distribuye bajo los términos de la Licencia MIT.
+
+## PayPhone en el entorno de prueba compartido
+
+Club y ERP preparan el importe en sus servidores y abren https://www.roomiapms.site/pago/planes en la misma pestaña. La referencia es privada. El servidor de PMS consulta solo órdenes de prueba pendientes durante diez minutos y usa sus propias credenciales para generar enlaces. Aplica un desglose de IVA del 15 % solo para simular el importe. PayPhone vuelve a https://www.roomiapms.site/pago/respuesta y la app de origen verifica la operación con el servidor de PMS usando la sesión del titular. La prueba de Club no da visibilidad pública. La prueba de ERP no amplía la suscripción.
+
+Antes de pasar RoomiaPMS a producción en PayPhone, establecer ROOMIA_SHARED_TEST=off en Supabase PMS, Supabase ERP y Vercel Club. El selector de PayPhone es externo. No se detecta automáticamente. La ruta compartida solo admite pruebas. Si se configura una aplicación independiente, usar credenciales de ese dominio y validar sus retornos por separado.
