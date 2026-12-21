@@ -10,6 +10,7 @@ import {
   PLANS, SETUP_FEE, STATUS_LABEL, TRIAL_DAYS, ANNUAL_FREE_MONTHS, daysLeft, effectiveStatus, priceFor, findPlan, paidUntil, planCharge, sriCharge, usd, usd2,
   type Billing, type EffectiveStatus
 } from '../utils/plans';
+import { supabase } from "../supabase";
 import { planPaymentReady, fetchMySubscription, fetchPlanPayments, sriModuloVigente, startPlanPayment, type PlanPayment, type Subscription } from '../utils/subscriptions';
 import { buildTableReport } from '../utils/reportPdf';
 import { savePdfNative } from '../utils/nativeFiles';
@@ -92,6 +93,7 @@ export async function downloadPaymentsPdf(payments: PlanPayment[], subtitle: str
 }
 
 export default function PlanView({ activeUser, hotels, rooms }: { activeUser: User; hotels: Hotel[]; rooms: Room[] }) {
+  const [bundleMsg,bundleInfo]=useState("");
   const [sub, setSub] = useState<Subscription | null>(null);
   const [payments, setPayments] = useState<PlanPayment[]>([]);
   const [canPay,setCanPay] = useState(false);
@@ -187,6 +189,20 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
         </Card>
       )}
 
+      <Card>
+        <details><summary>Activar un paquete pagado en Roomia Club</summary>
+        <p>Disponible para Roomia 1 con una propiedad y hasta 10 unidades. La vigencia coincide con la de Club.</p>
+        <form onSubmit={async e=>{
+          e.preventDefault();
+          const form=e.currentTarget;
+          const code=String(new FormData(form).get("code")).trim();
+          const {data}=await supabase.functions.invoke("activar-paquete",{body:{code}});
+          bundleInfo(data?.ok?"Paquete vinculado. Revisa la vigencia de tu plan.":data?.error||"No se pudo verificar el código.");
+          if(data?.ok){form.reset();await load()}
+        }}><input className="border rounded p-2" name="code" aria-label="Código de Club" placeholder="Código de Club" required maxLength={36}/>
+        <button type="submit" className="p-2 font-bold">Activar paquete</button></form>
+        <p role="status">{bundleMsg}</p></details>
+      </Card>
       {/* Estado actual */}
       <Card>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
