@@ -1,3 +1,4 @@
+import { reservedRoomsOn } from '../utils/availability';
 import { HotelOpinions } from "./HotelOpinions";
 import {RentalRequests} from './RentalRequests';
 import {monthly,activeExtras,propertyRoom} from "../utils/bookingFlow";
@@ -11,7 +12,7 @@ import { GuestBookings } from "./GuestBookings";
  */
 
 import React, { useState } from 'react';
-import { Hotel, Room, Reservation, User, RoomStatus, Review, RoomPriceVariation } from '../types';
+import { Hotel, Room, Reservation, User, Review, RoomPriceVariation } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { getProvincesList, getCitiesForProvince, getParroquiasForCity } from '../data/ecuador';
 
@@ -642,6 +643,17 @@ export default function ClientView({
   const catalogList = activeTab === 'explore' ? filteredHotels : filteredProperties;
   const safeRoomPage = Math.min(roomPage, totalPagesOf(roomsInActiveHotel.length, ROOMS_PER_PAGE));
   const safeCatalogPage = Math.min(catalogPage, totalPagesOf(catalogList.length, CATALOG_PER_PAGE));
+  const [roomDay, setRoomDay] = useState(() => getTodayString());
+  React.useEffect(() => {
+    const updateDay = () => setRoomDay(getTodayString());
+    const timer = window.setInterval(updateDay, 60000);
+    window.addEventListener('focus', updateDay);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', updateDay);
+    };
+  }, []);
+  const reservedToday = React.useMemo(() => reservedRoomsOn(reservations, roomDay), [reservations, roomDay]);
   const pagedRooms = roomsInActiveHotel.slice((safeRoomPage - 1) * ROOMS_PER_PAGE, safeRoomPage * ROOMS_PER_PAGE);
   React.useEffect(() => { setRoomPage(1); }, [selectedHotelId, showOnlyAvailableRooms, roomMaxPrice, roomCapacity, roomTypeFilter, roomSortOrder]);
   React.useEffect(() => { setCatalogPage(1); }, [activeTab, catalogList.length]);
@@ -2281,7 +2293,7 @@ export default function ClientView({
                     ) : (
                       <>
                         {pagedRooms.map(room => {
-                        const isAvailable = room.estado === 'disponible';
+                        const showStatus = room.estado !== 'disponible' && (room.estado !== 'reservado' || reservedToday.has(room.id));
                         const isBookable = room.estado !== 'mantenimiento' && !hotelBlocked;
                         return (
                           <motion.div
@@ -2315,7 +2327,7 @@ export default function ClientView({
                                   <span className="px-2.5 py-0.5 rounded-full text-micro bg-teal-50 text-teal-700 font-semibold uppercase tracking-wider border border-teal-100">
                                     {room.tipo}
                                   </span>
-                                  {room.estado !== 'disponible' && (
+                                  {showStatus && (
                                     <span className={`px-2.5 py-0.5 rounded-full text-micro font-semibold uppercase tracking-wider border ${
                                       room.estado === 'mantenimiento' ? 'bg-danger-50 text-danger-700 border-danger-200 font-bold' : 'bg-warning-50 text-warning-700 border-warning-200 font-medium'
                                     }`}>

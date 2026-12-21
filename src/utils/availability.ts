@@ -80,3 +80,13 @@ export function isRangeFree(nights: Set<string>, checkIn: string, checkOut: stri
   }
   return true;
 }
+
+/** No anunciar una reserva futura como si afectara a la noche actual. */
+export function reservedRoomsOn(stays: (StayRange & { roomId?: string | null; estado: string })[], day: string) {
+  const ids = new Set<string>();
+  for (const r of stays) {
+    if (r.roomId && r.estado !== 'cancelada' && r.estado !== 'finalizada' &&
+        r.fechaEntrada <= day && day < r.fechaSalida) ids.add(r.roomId);
+  }
+  return ids;
+}

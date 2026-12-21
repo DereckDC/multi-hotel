@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rangesOverlap, shiftDate, occupiedNights, isRangeFree } from '../src/utils/availability.ts';
+import { reservedRoomsOn, rangesOverlap, shiftDate, occupiedNights, isRangeFree } from '../src/utils/availability.ts';
 
 test('el día de salida queda libre para otra entrada', () => {
   assert.equal(rangesOverlap('2027-03-10', '2027-03-15', '2027-03-15', '2027-03-18'), false);
@@ -37,4 +37,13 @@ test('isRangeFree: salida el mismo día que entra otra reserva es válida', () =
   assert.equal(isRangeFree(nights, '2027-03-09', '2027-03-16'), false);  // la cubre entera
   assert.equal(isRangeFree(nights, '2027-03-12', '2027-03-12'), false);  // rango vacío
   assert.equal(isRangeFree(nights, '', '2027-03-12'), false);
+});
+
+test('la etiqueta de reserva solo corresponde a la noche de hoy', () => {
+  const stay = { roomId: '101', estado: 'confirmada', fechaEntrada: '2027-03-10', fechaSalida: '2027-03-12' };
+  const stays = [stay, {...stay, roomId:'102', estado:'cancelada'}, {...stay, roomId:'103', estado:'finalizada'}];
+  assert.deepEqual([...reservedRoomsOn(stays, '2027-03-09')], []);
+  assert.deepEqual([...reservedRoomsOn(stays, '2027-03-10')], ['101']);
+  assert.deepEqual([...reservedRoomsOn(stays, '2027-03-11')], ['101']);
+  assert.deepEqual([...reservedRoomsOn(stays, '2027-03-12')], []);
 });
