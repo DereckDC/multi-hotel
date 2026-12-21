@@ -1,3 +1,4 @@
+import { HotelMaterials } from "./HotelMaterials";
 import {RentalRequests} from './RentalRequests';
 import {MapEditor} from "./MapEditor";
 import {extract} from "../mapPoint.mjs";
@@ -729,6 +730,7 @@ export default function AdminView({
   const getTabLabel = () => {
     switch (adminTab) {
       case 'club': return 'Fidelización';
+      case 'materials': return 'Material físico para hoteles';
       case 'guide': return 'Guía turística';
       case 'dashboard':
         return 'Dashboard';
@@ -992,6 +994,7 @@ export default function AdminView({
         </div>
       )}
 
+      {adminTab === 'materials' && isSuper && <HotelMaterials hotels={allowedHotels} />}
       {adminTab === 'subscriptions' && isSuper && (
         <SubscriptionsView users={users} hotels={hotels} rooms={rooms} />
       )}

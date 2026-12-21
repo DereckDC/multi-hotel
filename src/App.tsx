@@ -1,3 +1,4 @@
+import { slugify } from './utils/hotelSlug';
 import { useHotelReviews } from './useHotelReviews';
 /**
  * @license
@@ -30,20 +31,6 @@ import { BrandLogo } from './components/BrandLogo';
 import { LoadingSkeletonView } from './components/LoadingSkeletonView';
 import { LayoutDashboard, Users, User as UserIcon, CalendarDays, KeyRound, Star, Building2, ShieldAlert, LogOut, Edit3, Camera, Check, X, Shield, AlertCircle, Eye, EyeOff, Briefcase, LogIn, Key, Menu, Home, Compass, DollarSign, ClipboardList, QrCode, Calendar, ArrowLeft, Loader2, CreditCard, Wallet, ReceiptText } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-
-// Slugify helper to convert hotel/property names to clean URL paths
-const slugify = (text: string): string => {
-  return text
-    .toString()
-    .toLowerCase()
-    .normalize('NFD') // remove accents
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, '-') // replace spaces with hyphens
-    .replace(/[^\w\-]+/g, '') // remove non-alphanumeric chars (except hyphens)
-    .replace(/\-\-+/g, '-') // collapse multiple hyphens
-    .replace(/^-+/, '') // trim leading hyphens
-    .replace(/-+$/, ''); // trim trailing hyphens
-};
 
 const STEPS_PROFILE = [{ label: 'Foto' }, { label: 'Datos personales' }, { label: 'Seguridad' }];
 
@@ -940,6 +927,11 @@ export default function App() {
                 : []),
               ...(activeUser?.rol === 'super_admin'
                 ? [{
+                    icon: QrCode,
+                    label: "Material físico",
+                    active: adminActiveTab === 'materials',
+                    onClick: () => { setAdminActiveTab('materials'); setSidebarOpen(false); }
+                  }, {
                     icon: Wallet,
                     label: "Suscripciones",
                     active: adminActiveTab === 'subscriptions',

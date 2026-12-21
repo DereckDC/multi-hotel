@@ -1,3 +1,4 @@
+import { PublishedGuide } from "./PublishedGuide";
 import { reservedRoomsOn } from '../utils/availability';
 import { HotelOpinions } from "./HotelOpinions";
 import {RentalRequests} from './RentalRequests';
@@ -1964,6 +1965,7 @@ export default function ClientView({
                 </div>
               )}
 
+              {activeHotel && <PublishedGuide hotelId={activeHotel.id} />}
               {/* Información de estadía y mapa, justo debajo de la galería */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm space-y-3">
@@ -2576,6 +2578,7 @@ export default function ClientView({
                       </div>
                     )}
 
+                    <PublishedGuide hotelId={res.hotelId} compact />
                     {/* Bottom active toolbar */}
                     <div className="p-4 bg-neutral-50/50 border-t border-neutral-100 flex flex-wrap gap-3 items-center justify-between text-xs">
                       <div>

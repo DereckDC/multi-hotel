@@ -1,3 +1,4 @@
+import { guideEndpoint } from "./PublishedGuide";
 import {hotelPoint,mapLink} from "../mapPoint.mjs";
 import { MapsReviews } from "./MapsReviews";
 import { Reviews } from "./Reviews";
@@ -236,7 +237,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
       v.sponsored &&
       v.city.trim().toLowerCase() === g.city.trim().toLowerCase(),
   );
-  const list: Item[] = [
+  const listFor = (category:number):Item[] => [
     ...g.items.filter(
       (i) => i.cat === 3 && !i.ad && !i.id.startsWith("dc-") && !i.url,
     ),
@@ -257,7 +258,8 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
       url: clubOrigin + "/?discover&place=" + p.shop,
       ad: true,
     })),
-  ].filter((i) => i.cat === cat);
+  ].filter((i) => i.cat === category);
+  const list = listFor(cat);
   const btn = (href: string, title: string) => (
     <a className="rg-go" href={href} target="_blank" rel="noopener noreferrer">
       {title}
@@ -271,8 +273,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
     P("");
     M("");
     window.scrollTo(0, 0);
-    g!.items
-      .filter((a) => a.cat === i)
+    listFor(i)
       .forEach((a) => void send("show", a.id).catch(() => {}));
   }
   return (
@@ -315,7 +316,7 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
             </section>
             {clubOrigin && (
               <a
-                className="rg-go"
+                className="rg-go rg-discover"
                 href={
                   clubOrigin + "/?discover&city=" + encodeURIComponent(g.city)
                 }
@@ -323,9 +324,13 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                 rel="noreferrer"
               >
                 <Compass />
-                {t("Explorar Roomia Discover", "Explore Roomia Discover")}
+                <span><strong>Roomia Discover</strong><small>{t("Ver mapa, negocios y ofertas en ", "Explore the map, shops and offers in ")}{g.city}</small></span>
+                <ArrowUpRight size={22} />
               </a>
             )}
+            <a className="rg-pill" href={clubOrigin + "/?club"} target="_blank" rel="noreferrer">
+              {t("Mi tarjeta, beneficios y cupones", "My card, rewards and coupons")} ↗
+            </a>
             {invitations(sponsors, near).map((p: any) => (
               <a
                 className="rg-go"
@@ -335,22 +340,6 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                 {t("¿Estás en ", "Are you at ")}
                 {p.name}? · {t("Abrir Club", "Open Club")}
               </a>
-            ))}
-            {sponsors.map((p) => (
-              <section className="rg-sponsor" key={p.shop}>
-                <a
-                  className="rg-row"
-                  href={clubOrigin + "/?discover&place=" + p.shop}
-                >
-                  <b>{p.name}</b>
-                  <small>{t("Patrocinado", "Sponsored")}</small>
-                </a>
-                <Reviews data={p.reviews} name={p.name} />
-                <MapsReviews id={p.shop} origin={clubOrigin} />
-                <a className="rg-pill" href={clubOrigin + "/?club=" + p.shop}>
-                  {t("Visitar Club y opinar", "Open Club and review")}
-                </a>
-              </section>
             ))}
             <div className="rg-tiles">
               {labels.map((l, i) => {
@@ -363,6 +352,27 @@ export function GuestGuide({ link, rpc }: { link: string; rpc: RequestGuide }) {
                 );
               })}
             </div>
+            {!!sponsors.length && <h2>{t("Negocios y beneficios en ", "Shops and rewards in ")}{g.city}</h2>}
+            {sponsors.map((p) => (
+              <section className="rg-sponsor" key={p.shop}>
+                <a
+                  className="rg-row"
+                  href={clubOrigin + "/?discover&place=" + p.shop}
+                >
+                  <b>{p.name}</b>
+                  <small>{t("Patrocinado", "Sponsored")}</small>
+                </a>
+                {p.offers?.map((offer:any) => <a key={offer.id} className="rg-pill"
+                  href={clubOrigin + "/?discover&place=" + encodeURIComponent(p.shop)}>
+                  {t("Oferta", "Offer")} · {offer.title} ↗
+                </a>)}
+                <Reviews data={p.reviews} name={p.name} />
+                <MapsReviews id={p.shop} origin={clubOrigin} />
+                <a className="rg-pill" href={clubOrigin + "/?club=" + p.shop}>
+                  {t("Visitar Club y opinar", "Open Club and review")}
+                </a>
+              </section>
+            ))}
           </>
         ) : (
           <>
@@ -598,7 +608,7 @@ export function GuideEditor({
         changes: { published, rotate: rotate ? "yes" : "no", content: g, wifi },
       });
       accept(r);
-      if(r?.token){
+      if(r?.token && !guideEndpoint.startsWith("/")){
         const {supabase}=await import("../supabase");
         const {data,error}=await supabase.from("hotels").update({guide_link_hash:await guideHash(r.token)}).eq("id",hotel.id).select("id").single();
         if(error||!data){E("Guía guardada. Vuelve a guardarla para vincular el mapa del alojamiento.");return;}
@@ -642,7 +652,7 @@ export function GuideEditor({
           <small>{saved?.published ? "PUBLICADA" : "BORRADOR"}</small>
         </div>
         <p>
-          Los datos de la guía serán visibles para quien tenga el enlace.
+          Al publicar, la guía estará disponible en la ficha, en las reservas y mediante el QR.
           Entrega el código de Wi-Fi por separado.
         </p>
         <div className="rg-fields">
@@ -685,11 +695,12 @@ export function GuideEditor({
           </div>
         )}
         <h2>Recomendaciones</h2>
+        <a className="rg-pill" href={clubOrigin + "/?panel"} target="_blank" rel="noreferrer">Gestionar negocios en Roomia Club ↗</a>
         <p>
           Los negocios aprobados con patrocinio activo de {g.city} aparecen
           automáticamente.{" "}
           {directory
-            .filter((p) => p.city === g.city)
+            .filter((p) => p.sponsored && p.city.trim().toLowerCase() === g.city.trim().toLowerCase())
             .map((p) => p.name)
             .join(" · ")}
         </p>
@@ -837,13 +848,13 @@ const rpc: RequestGuide = async (name, args) => {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (name === "guide_manage") {
+  if (name === "guide_manage" && !guideEndpoint.startsWith("/")) {
     const { supabase } = await import("../supabase");
     const jwt = (await supabase.auth.getSession()).data.session?.access_token;
     if (!jwt) throw Error("Sesión requerida");
     headers.Authorization = "Bearer " + jwt;
   }
-  const r = await fetch(clubOrigin + "/api/guides", {
+  const r = await fetch(guideEndpoint, {
     method: "POST",
     headers,
     body: JSON.stringify({ name, args }),

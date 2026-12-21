@@ -37,8 +37,10 @@ const hotel: SeoHotel = {
 };
 const casa: SeoHotel = { id: 'c1', nombre: 'Suite Amoblada', descripcion: '', ciudad: 'Salinas', provincia: 'Santa Elena', imagenes: ['data:image/png;base64,AAA'], estado: 'activo', tipo: 'casa', finalidad: 'alquiler', precio: '244' };
 
-test('slugify es el mismo que usa la app (src/App.tsx)', () => {
-  const app = read('src/App.tsx');
+test('slugify coincide en la app, el material para hoteles y el SEO', () => {
+  const app = read('src/utils/hotelSlug.ts');
+  assert.match(read('src/App.tsx'), /import .*slugify.*hotelSlug/);
+  assert.match(read('src/components/HotelMaterials.tsx'), /import .*slugify.*hotelSlug/);
   const body = (src: string) => {
     const m = /const slugify = \(text: string\): string => \{([\s\S]*?)\n\};/.exec(src) || /export function slugify\(text: string\): string \{([\s\S]*?)\n\}/.exec(src);
     return (m?.[1] || '').replace(/\/\/.*$/gm, '').replace(/\s+/g, '');

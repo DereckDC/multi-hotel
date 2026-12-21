@@ -345,3 +345,21 @@ button.rg-pill[aria-pressed="true"],
     min-height: 88px;
   }
 }
+
+.rg-shell .rg-go.rg-discover {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  text-align:left;
+  background:linear-gradient(115deg,#082342,#075b83);
+  color:white;
+  padding:18px;
+  box-shadow:0 6px 16px #08324e26;
+  border:1px solid #126a95;
+  border-radius:18px;
+}
+.rg-shell .rg-discover span {flex:1;min-width:0}
+.rg-shell .rg-discover strong {display:block;font-size:1.15rem}
+.rg-shell .rg-discover small {display:block;color:#def7ff;font-size:.87rem;line-height:1.45;margin-top:3px;font-weight:500}
+.rg-shell .rg-discover svg {color:#66e2ff;flex-shrink:0}
+.rg-shell .rg-discover:hover {background:#084d75}
