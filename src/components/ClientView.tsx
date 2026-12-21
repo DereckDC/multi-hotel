@@ -996,6 +996,14 @@ export default function ClientView({
     setBookingError(null);
   };
 
+  const reservationIntro = <>
+    <RentalRequests client/>
+              <div>
+                <h3 className="text-xl font-semibold text-neutral-800">Mis reservas</h3>
+                <p className="text-xs text-neutral-400">Elige una reserva para consultar los detalles de tu estadía.</p>
+              </div>
+
+  </>;
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
       
@@ -2446,7 +2454,6 @@ export default function ClientView({
       {/* RESERVATIONS TAB */}
       {activeTab === 'reservations' && (
         <div className="space-y-6">
-          {activeUser.id!=='guest'&&<RentalRequests client/>}
           {activeUser.id === 'guest' ? (
             <div className="bg-white border border-neutral-200 rounded-2xl p-10 text-center flex flex-col items-center justify-center max-w-lg mx-auto shadow-sm">
               <Lock className="w-12 h-12 text-teal-600 mb-3 animate-pulse" />
@@ -2463,11 +2470,7 @@ export default function ClientView({
             </div>
           ) : (
             <>
-              <div>
-                <h3 className="text-xl font-semibold text-neutral-800">Mis reservas</h3>
-                <p className="text-xs text-neutral-400">Elige una reserva para consultar los detalles de tu estadía.</p>
-              </div>
-
+              {(isLoading || !myReservations.length) && reservationIntro}
               {isLoading ? (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2.5 p-3.5 bg-gradient-to-r from-teal-50/90 via-info-50/70 to-teal-50/90 border border-teal-200/80 rounded-2xl text-xs text-teal-800 shadow-sm">
@@ -2502,7 +2505,7 @@ export default function ClientView({
               </Button>
             </div>
           ) : (
-            <GuestBookings bookings={myReservations} hotels={hotels}>
+            <GuestBookings intro={reservationIntro} bookings={myReservations} hotels={hotels}>
               {res => {
                 const hotel = hotels.find(h => h.id === res.hotelId);
                 const room = rooms.find(r => r.id === res.roomId);
@@ -2515,7 +2518,7 @@ export default function ClientView({
                         <span className="font-mono text-xs font-bold break-all text-neutral-800 uppercase bg-white px-2 py-0.5 rounded-lg border border-neutral-200">
                           {res.reservationType==='alquiler_mensual'?'Arriendo':'Reserva'} {res.id}
                         </span>
-                        <span className="text-micro text-neutral-400 font-medium ml-2">Registrado: {res.fechaRegistro}</span>
+                        <span className="mt-1 block whitespace-nowrap text-micro font-medium text-neutral-500 sm:ml-2 sm:inline">Registrado: {res.fechaRegistro}</span>
                       </div>
                       
                       <span className={`px-2.5 py-0.5 rounded-full text-micro font-semibold uppercase ${
@@ -2539,8 +2542,9 @@ export default function ClientView({
                     {/* Meta specifics */}
                     <div className="p-5 flex gap-4">
                       {/* Mini visual indicator or thumbnail logo */}
-                      <div className="w-16 h-16 rounded-xl overflow-hidden bg-neutral-100 shrink-0 border border-neutral-100 self-start">
-                        <img src={hotel?.logo} alt={hotel?.nombre} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      <div aria-hidden="true" className="relative grid h-16 w-16 shrink-0 place-items-center self-start overflow-hidden rounded-xl bg-brand-navy1 text-xl font-bold text-white">
+                        {(hotel?.nombre || 'Roomia').trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}
+                        {hotel?.logo && <img key={hotel.logo} src={hotel.logo} alt="" className="absolute inset-0 h-full w-full bg-brand-navy1 object-cover" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true}}/>}
                       </div>
 
                       <div className="flex-1 space-y-1">

@@ -78,19 +78,32 @@ export function Network({ request, origin = "", Business, reservation, fixedHote
   if (guestView) {
     const program = stayProgram(data,reservation,fixedHotel);
     const wallet = program && data?.rewards?.find((r:any)=>r.shop===program.shop);
-    return <div className="netRoot">
+    const unit = (count:number) => (program?.mode === 'point' ? 'punto' : 'sello') + (count===1?'':'s');
+    return <div className={reservation ? "w-full p-4 sm:p-6" : "netRoot"}>
       {error ? <p role="status">Club no está disponible. <button type="button" onClick={()=>run()}>Reintentar</button></p>
         : !data ? <p role="status">Consultando Club…</p>
         : !reservation ? <AccountLink data={data} request={request} origin={origin}/>
         : data.unavailable ? <p>Este alojamiento no tiene beneficios disponibles para esta reserva.</p>
         : !data.member ? <p>Vincula Roomia Club desde Mi perfil para ver tus beneficios. Puedes utilizar otro correo.</p>
         : !program ? <p>No hay beneficios disponibles para esta reserva.</p>
-        : <div className="space-y-2 text-sm">
-          <p className="font-semibold">{program.name} · {program.balance} {program.mode==='point'?'puntos':'sellos'}</p>
-          <progress className="w-full accent-teal-700" value={Math.max(0,program.balance)} max={program.goal} aria-label="Progreso para obtener el premio"/>
-          <p>{program.balance>=program.goal?'Premio disponible':'Próximo premio'} · {program.prize} ({program.goal} {program.mode==="point"?"puntos":"sellos"})</p>
-          {wallet?.coupons?.map((title:string,i:number)=><p key={i}>Cupón · {title}</p>)}
-          <p className="text-xs text-neutral-600">Acumula y canjea solo en {program.name}. Genera el código de canje en Club y preséntalo en recepción.</p>
+        : <div className="grid gap-4 text-sm md:grid-cols-2">
+          <div className="space-y-3 rounded-2xl bg-info-50 p-5 text-brand-navy1">
+            <h5 className="font-semibold">Mi saldo</h5>
+            <p className="text-3xl font-bold">{program.balance} {unit(program.balance)}</p>
+            <progress className="w-full accent-teal-700" value={Math.max(0,program.balance)} max={program.goal} aria-label="Progreso para obtener el premio"/>
+            <p>Meta de {program.goal} {unit(program.goal)}</p>
+          </div>
+          <div className="min-w-0 space-y-3 rounded-2xl border border-neutral-200 p-5">
+            <h5 className="font-semibold text-teal-700">{program.balance>=program.goal?'Premio disponible':'Próximo premio'}</h5>
+            <p className="break-words text-xl font-semibold text-brand-navy1">{program.prize}</p>
+            <p>Acumula y canjea solo en {program.name}. Genera el código de canje en Club y preséntalo en recepción.</p>
+          </div>
+          {!!wallet?.coupons?.length && <section className="md:col-span-2">
+            <h5 className="mb-3 font-semibold">Mis cupones</h5>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {wallet.coupons.map((title:string,i:number)=><li className="break-words rounded-xl border border-dashed border-info-200 p-4" key={i}>{title}</li>)}
+            </ul>
+          </section>}
         </div>}
     </div>
   }

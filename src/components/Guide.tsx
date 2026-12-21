@@ -296,7 +296,7 @@ export function GuestGuide({ link, rpc, embedded=false }: { link: string; rpc: R
             ) : (
               <Sun />
             )}
-            <b>{g.name}</b>
+            <b>{embedded ? g.city : g.name}</b>
           </div>
           <button className="rg-pill" onClick={() => L(1 - lang)}>
             <Globe size={16} />

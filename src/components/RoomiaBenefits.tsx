@@ -104,6 +104,9 @@ export function RoomiaBenefits({
     if (!res.ok || j.error) throw Error(j.error || "Club no disponible");
     return j.data;
   }
+  if (reservation && !staff) {
+    return <Network guestView origin={origin} reservation={reservation} request={request} fixedHotel={fixedHotel}/>;
+  }
   return (
     <details open={open}
       className="p-4 rounded-2xl bg-white border border-neutral-200"
@@ -111,7 +114,7 @@ export function RoomiaBenefits({
     >
       <summary className="font-semibold cursor-pointer">
         Roomia Club ·{" "}
-        {staff ? "Programa del establecimiento" : reservation ? "Mis beneficios" : "Cuentas vinculadas"}
+        {staff ? "Programa del establecimiento" : "Cuentas vinculadas"}
       </summary>
       {open && (
         <Network

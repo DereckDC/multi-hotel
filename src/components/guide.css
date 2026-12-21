@@ -384,8 +384,12 @@ button.rg-pill[aria-pressed="true"],
 }
 
 .rg-shell.rg-inline,.rg-shell.rg-loading {min-height:0;padding:14px}
+.rg-shell.rg-inline {background:white;padding:clamp(14px,2vw,28px);font-family:inherit}
+.rg-inline .rg-page {max-width:none}
 .rg-inline .rg-page>header {padding:0 0 12px;flex-wrap:wrap}
 .rg-inline .rg-hero {display:none}
-.rg-inline .rg-tiles {grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:8px}
-.rg-inline .rg-tiles button {min-width:0;padding:10px 4px;font-size:13px}
+.rg-inline .rg-tiles {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.rg-inline .rg-tiles button {min-width:0;padding:18px;background:#f7fafc;font-size:15px;border-color:#dce7ee;color:#102e46;cursor:pointer}
 .rg-inline .rg-discover {margin:0 0 12px}
+@media(max-width:900px){.rg-inline .rg-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.rg-inline .rg-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rg-inline .rg-tiles button{font-size:14px;padding:13px}}
