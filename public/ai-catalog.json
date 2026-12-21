@@ -82,29 +82,29 @@
       {
         "id": "roomia-1",
         "name": "Roomia 1",
-        "monthly": 29,
+        "monthly": 34,
         "properties": 1,
         "unitsIncluded": 10,
         "extraUnitMonthly": 2,
-        "sriModuleMonthlyPerProperty": 40
+        "sriModuleMonthlyPerProperty": 15
       },
       {
         "id": "roomia-3",
         "name": "Roomia 3",
-        "monthly": 69,
+        "monthly": 79,
         "properties": 3,
         "unitsIncluded": 40,
         "extraUnitMonthly": 1.75,
-        "sriModuleMonthlyPerProperty": 40
+        "sriModuleMonthlyPerProperty": 15
       },
       {
         "id": "roomia-5",
         "name": "Roomia 5",
-        "monthly": 109,
+        "monthly": 124,
         "properties": 5,
         "unitsIncluded": 100,
         "extraUnitMonthly": 1.5,
-        "sriModuleMonthlyPerProperty": 30
+        "sriModuleMonthlyPerProperty": 15
       }
     ],
     "onlineCardPaymentFee": {

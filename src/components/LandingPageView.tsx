@@ -122,7 +122,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
     openWhatsApp(
       `Hola, quiero empezar la prueba gratis de ${TRIAL_DAYS} días del plan ${selectedPlan.name} (${periodo}). ` +
       `Entiendo que incluye un pago único de ${usd(SETUP_FEE)} por la carga de mis unidades y la capacitación de mi personal.` +
-      `${wantsInvoice ? ` También quiero el módulo de facturación electrónica del SRI (${annual ? `${usd(annualPrice(selectedPlan.invoice))} al año` : `${usd(selectedPlan.invoice)} al mes`} por propiedad).` : ''}` +
+      `${wantsInvoice ? ` También quiero el módulo de facturación electrónica del SRI (${annual ? `${usd(12 * selectedPlan.invoice)} al año` : `${usd(selectedPlan.invoice)} al mes`} por propiedad).` : ''}` +
       `${referido.trim() ? ` Me recomendó ${referido.trim()}.` : ''}`
     );
     setSelectedPlan(null);
@@ -499,7 +499,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
                         Equivale a <strong className="text-white">{usd(annualPerMonth(p.price))} / mes</strong> · ahorras {usd(annualSavings(p.price))}
                       </p>
                     )}
-                    <p className="text-xs text-success-400 font-semibold mt-1">Precio fundador, congelado de por vida</p>
+                    <p className="text-xs text-success-400 font-semibold mt-1">Tarifa para nuevas suscripciones</p>
                   </div>
 
                   {/* Límite de unidades y valor de cada unidad adicional */}
@@ -570,7 +570,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
               {PLANS.map(p => (
                 <div key={p.id} className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-center">
                   <p className="text-micro text-slate-400 font-semibold">{p.name}</p>
-                  <p className="text-lg font-black text-info-200">+{usd(shown(p.invoice))}<span className="text-micro font-semibold text-slate-400"> {per}</span></p>
+                  <p className="text-lg font-black text-info-200">+{usd(p.invoice * (annual ? 12 : 1))}<span className="text-micro font-semibold text-slate-400"> {per}</span></p>
                   <p className="text-micro text-slate-500">por propiedad</p>
                 </div>
               ))}
@@ -589,7 +589,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
                   <span>🚀 PROGRAMA DE CLIENTES FUNDADORES</span>
                 </h3>
                 <p className="text-xs md:text-sm text-slate-300 leading-relaxed">
-                  Los primeros 20 clientes obtienen hasta un <strong className="text-brand-cyan">22% de descuento permanente</strong> en su plan Roomia. Tu precio queda protegido mientras mantengas activa tu suscripción.
+                  Los clientes de la primera franja conservan hasta un <strong className="text-brand-cyan">22% de descuento permanente</strong> en su plan Roomia. Tu precio queda protegido mientras mantengas activa tu suscripción.
                 </p>
               </div>
               <Button
@@ -614,8 +614,8 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
                     <div className="p-4 md:p-5 bg-brand-cyan/10 border-2 border-brand-cyan/50 rounded-2xl flex flex-col justify-between gap-4 shadow-xl shadow-brand-cyan/10 relative overflow-hidden">
                       <div className="space-y-1.5 relative z-10">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-micro font-black text-brand-cyan uppercase font-mono tracking-wider">FRANJA 1 (ACTIVA)</span>
-                          <span className="px-2 py-0.5 bg-brand-cyan text-slate-950 font-black text-micro rounded-lg uppercase tracking-wider animate-pulse">Cupos Abiertos</span>
+                          <span className="text-micro font-black text-brand-cyan uppercase font-mono tracking-wider">FRANJA 1</span>
+                          <span className="px-2 py-0.5 bg-brand-cyan text-slate-950 font-black text-micro rounded-lg uppercase tracking-wider animate-pulse">Tarifa protegida</span>
                         </div>
                         <h4 className="text-base font-black text-white">Clientes 1 – 20</h4>
                         <p className="text-micro text-success-400 font-bold">Ahorro hasta 22% permanente</p>
@@ -630,7 +630,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
                     <div className="p-4 md:p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col justify-between gap-4 opacity-85">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-micro font-bold text-slate-400 uppercase font-mono tracking-wider">FRANJA 2 (Siguiente)</span>
+                          <span className="text-micro font-bold text-slate-400 uppercase font-mono tracking-wider">FRANJA 2 (ACTIVA)</span>
                           <span className="px-2 py-0.5 bg-slate-800 text-slate-400 font-bold text-micro rounded-lg uppercase">Próxima</span>
                         </div>
                         <h4 className="text-base font-bold text-slate-200">Clientes 21 – 50</h4>
@@ -845,7 +845,7 @@ export default function LandingPageView({ onClose, onOpenLegal }: Props) {
 
               <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
                 <input type="checkbox" checked={wantsInvoice} onChange={e => setWantsInvoice(e.target.checked)} className="mt-0.5 w-4 h-4 accent-violet-400 cursor-pointer" />
-                <span>Agregar el módulo de <strong className="text-white">facturación electrónica del SRI</strong> (+{usd(shown(selectedPlan.invoice))} {per} por propiedad).</span>
+                <span>Agregar el módulo de <strong className="text-white">facturación electrónica del SRI</strong> (+{usd(selectedPlan.invoice * (annual ? 12 : 1))} {per} por propiedad).</span>
               </label>
 
               <label className="block space-y-1.5">

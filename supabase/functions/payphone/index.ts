@@ -29,7 +29,7 @@ import {
   toCents,
 } from "./paymentRules.ts";
 import { BRAND, type BrandEmail, emailSubject, renderBrandEmail, renderBrandText } from "../_shared/brandEmail.ts";
-import { BILLINGS, type Billing, findPlan, planCharge } from "../_shared/plans.ts";
+import { BILLINGS, type Billing, findPlan, priceFor, planCharge } from "../_shared/plans.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -161,7 +161,7 @@ async function preparePlan(req: Request, body: Record<string, unknown>): Promise
   if (!auth?.user) return json(401, { error: "Inicia sesión para pagar tu plan." });
 
   const kind = String(body.kind ?? "");
-  const plan = findPlan(String(body.planId ?? ""));
+  let plan = findPlan(String(body.planId ?? ""));
   const billing = String(body.billing ?? "") as Billing;
   const sri = kind === "plan" && body.sri === true;
   if (!isPlanKind(kind) || !plan || !BILLINGS.includes(billing)) return json(400, { error: "Elige un plan y la forma de pago." });
@@ -169,7 +169,9 @@ async function preparePlan(req: Request, body: Record<string, unknown>): Promise
   const { data: user } = await admin.from("users").select("id, rol, hotelid").eq("id", auth.user.id).maybeSingle();
   if (user?.rol !== "hotel_admin") return json(403, { error: "Solo los administradores de hotel pagan un plan." });
 
-  const { data: sub } = await admin.from("subscriptions").select("id, setup_paid, status").eq("owner_id", user.id).maybeSingle();
+  const { data: sub, error: planError } = await admin.from("subscriptions").select("id, setup_paid, status, founder_rate").eq("owner_id", user.id).maybeSingle();
+  if (planError) return json(503, {error:"No se pudo verificar la tarifa."});
+  plan = priceFor(plan, sub?.founder_rate === true);
   if (sub?.status === "cancelada") return json(409, { error: "Tu plan está cancelado. Escríbenos para reactivarlo." });
   if (kind === "puesta_en_marcha" && sub?.setup_paid) return json(409, { error: "La puesta en marcha ya está pagada." });
   // Puesta en marcha como adicional del pago del plan (solo si todavía no está pagada)
@@ -202,6 +204,7 @@ async function preparePlan(req: Request, body: Record<string, unknown>): Promise
   const sriProps = sri ? propiedades.size : 0;
   if (sri && !sriProps) return json(400, { error: "Registra tu propiedad antes de agregar la facturación electrónica." });
   const amount = toCents(planCharge(kind as "plan" | "puesta_en_marcha", plan, units, billing, sriProps, setup));
+  if (body.quoted !== amount) return json(409, {error:"La tarifa cambió. Actualiza la página antes de pagar."});
   if (amount <= 0) return json(500, { error: "No se pudo calcular el monto del plan." });
 
   const clientTransactionId = makeClientTransactionId(kind === "plan" ? "PLAN" : "SETUP", crypto.randomUUID());
@@ -217,7 +220,7 @@ async function preparePlan(req: Request, body: Record<string, unknown>): Promise
       amount_without_tax: amount,
       tax_cents: 0,
       client_transaction_id: clientTransactionId,
-      details: { planId: plan.id, billing, units, sri, sriProps, setup },
+      details: { baseMonthly: plan.price, planId: plan.id, billing, units, sri, sriProps, setup },
     })
     .select("id")
     .single();

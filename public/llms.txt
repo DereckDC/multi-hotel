@@ -25,12 +25,12 @@ Roomia funciona desde el navegador (computadora o celular) y en una app Android.
 
 ## Planes y precios (USD)
 
-- Roomia 1: $29 al mes, 1 propiedad, 10 unidades incluidas; unidad adicional $2.00 al mes.
-- Roomia 3: $69 al mes, hasta 3 propiedades, 40 unidades incluidas; unidad adicional $1.75 al mes.
-- Roomia 5: $109 al mes, hasta 5 propiedades, 100 unidades incluidas; unidad adicional $1.50 al mes.
+- Roomia 1: $34 al mes, 1 propiedad, 10 unidades incluidas; unidad adicional $2.00 al mes.
+- Roomia 3: $79 al mes, hasta 3 propiedades, 40 unidades incluidas; unidad adicional $1.75 al mes.
+- Roomia 5: $124 al mes, hasta 5 propiedades, 100 unidades incluidas; unidad adicional $1.50 al mes.
 - Plan anual: se pagan 10 meses (2 meses gratis). 15 días de prueba gratis.
 - Puesta en marcha: $30, pago único (carga de las unidades y capacitación del personal).
-- Facturación electrónica del SRI: $40 al mes por propiedad con Roomia 1 y Roomia 3; $30 al mes por propiedad con Roomia 5.
+- Facturación electrónica del SRI: $15 al mes por propiedad en todos los planes.
 - Una unidad es una habitación o un departamento; una casa completa cuenta como 1 unidad.
 - Pagos con tarjeta en línea: tarifa del 5 % del monto que paga el huésped, a cargo del anfitrión (cubre la pasarela y la liquidación del dinero). Los pagos en efectivo o transferencia registrados en recepción no tienen costo.
 

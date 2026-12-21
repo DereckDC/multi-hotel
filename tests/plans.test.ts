@@ -10,9 +10,9 @@ test('constantes de la oferta', () => {
 });
 
 test('el plan anual son 10 mensualidades (2 meses gratis)', () => {
-  assert.deepEqual(PLANS.map(p => annualPrice(p.price)), [290, 690, 1090]);
+  assert.deepEqual(PLANS.map(p => annualPrice(p.price)), [340, 790, 1240]);
   assert.deepEqual(PLANS.map(p => annualPrice(p.old)), [390, 890, 1390]);
-  assert.deepEqual(PLANS.map(p => annualSavings(p.price)), [58, 138, 218]);
+  assert.deepEqual(PLANS.map(p => annualSavings(p.price)), [68, 158, 248]);
   assert.equal(annualPerMonth(29), 24.17);
   assert.equal(annualPerMonth(69), 57.5);
 });
@@ -39,10 +39,10 @@ test('cada plan incluye más que el anterior y la unidad adicional baja al subir
 
 test('monthlyCost: solo se cobran las unidades que pasan del límite', () => {
   const [r1, r3] = PLANS;
-  assert.equal(monthlyCost(r1, 8), 29);
-  assert.equal(monthlyCost(r1, 10), 29);
-  assert.equal(monthlyCost(r1, 15), 39);
-  assert.equal(monthlyCost(r3, 44), 76);
+  assert.equal(monthlyCost(r1, 8), 34);
+  assert.equal(monthlyCost(r1, 10), 34);
+  assert.equal(monthlyCost(r1, 15), 44);
+  assert.equal(monthlyCost(r3, 44), 86);
 });
 
 test('pasar al plan siguiente conviene antes de llegar a su límite de unidades', () => {
@@ -53,32 +53,32 @@ test('pasar al plan siguiente conviene antes de llegar a su límite de unidades'
     // en ese punto, quedarse cuesta lo mismo o más que el plan siguiente
     assert.ok(monthlyCost(PLANS[i], breakEven) >= PLANS[i + 1].price);
   }
-  assert.equal(upgradeBreakEven(PLANS[0], PLANS[1]), 30);
-  assert.equal(upgradeBreakEven(PLANS[1], PLANS[2]), 63);
+  assert.equal(upgradeBreakEven(PLANS[0], PLANS[1]), 33);
+  assert.equal(upgradeBreakEven(PLANS[1], PLANS[2]), 66);
 });
 
-test('planCharge: el módulo SRI se cobra por propiedad: $40 al mes (Roomia 1 y 3) y $30 con Roomia 5', () => {
+test('planCharge: el módulo SRI se cobra por propiedad: $15 al mes', () => {
   const [r1, r3, r5] = PLANS;
-  assert.equal(planCharge('plan', r1, 8, 'mensual', 1), 69);
-  assert.equal(planCharge('plan', r3, 40, 'mensual', 3), 189);
+  assert.equal(planCharge('plan', r1, 8, 'mensual', 1), 49);
+  assert.equal(planCharge('plan', r3, 40, 'mensual', 3), 124);
   assert.equal(planCharge('plan', r5, 100, 'mensual', 1), 139);
-  assert.equal(planCharge('plan', r5, 100, 'mensual', 5), 259);
-  assert.equal(planCharge('plan', r5, 100, 'anual', 1), 1390);
-  assert.equal(planCharge('plan', r1, 8, 'mensual'), 29);
+  assert.equal(planCharge('plan', r5, 100, 'mensual', 5), 199);
+  assert.equal(planCharge('plan', r5, 100, 'anual', 1), 1420);
+  assert.equal(planCharge('plan', r1, 8, 'mensual'), 34);
   assert.equal(planCharge('puesta_en_marcha', r1, 8, 'mensual', 1), SETUP_FEE);
-  assert.equal(sriCharge(r1, 'mensual'), 40);
-  assert.equal(sriCharge(r5, 'mensual'), 30);
-  assert.equal(sriCharge(r5, 'anual'), 300);
-  assert.equal(sriCharge(r3, 'mensual', 2), 80);
+  assert.equal(sriCharge(r1, 'mensual'), 15);
+  assert.equal(sriCharge(r5, 'mensual'), 15);
+  assert.equal(sriCharge(r5, 'anual'), 180);
+  assert.equal(sriCharge(r3, 'mensual', 2), 30);
   assert.equal(sriCharge(r1, 'mensual', 0), 0);
 });
 
 test('planCharge: la puesta en marcha es un adicional de $30 que no se multiplica en el plan anual', () => {
   const [r1, , r5] = PLANS;
-  // Roomia 1 + SRI (1 propiedad) + puesta en marcha = 29 + 40 + 30
-  assert.equal(planCharge('plan', r1, 1, 'mensual', 1, true), 99);
-  assert.equal(planCharge('plan', r1, 1, 'mensual', 0, true), 59);
-  assert.equal(planCharge('plan', r1, 1, 'anual', 1, true), 720);
+  // Roomia 1 + SRI (1 propiedad) + puesta en marcha = 34 + 15 + 30
+  assert.equal(planCharge('plan', r1, 1, 'mensual', 1, true), 79);
+  assert.equal(planCharge('plan', r1, 1, 'mensual', 0, true), 64);
+  assert.equal(planCharge('plan', r1, 1, 'anual', 1, true), 550);
   assert.equal(planCharge('plan', r5, 100, 'mensual', 1, false), 139);
 });
 
@@ -106,4 +106,10 @@ test('varias propiedades: dueño, límite del plan, unidades y propiedad activa'
   assert.equal(resolveActiveHotel(['h1', 'h2'], 'h2', 'h1'), 'h2');
   assert.equal(resolveActiveHotel(['h1', 'h2'], 'h3', 'h1'), 'h1');
   assert.equal(resolveActiveHotel(['h1', 'h2'], null, undefined), 'h1');
+});
+
+test('renovación protegida sin mutar el catálogo', async () => {
+  const {priceFor} = await import('../supabase/functions/_shared/plans.ts');
+  assert.deepEqual(PLANS.map(p=>priceFor(p,true).price), [29,69,109]);
+  assert.deepEqual(PLANS.map(p=>priceFor(p,false).price), [34,79,124]);
 });

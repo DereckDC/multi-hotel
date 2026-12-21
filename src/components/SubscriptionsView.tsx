@@ -8,7 +8,7 @@ import { Download, Loader2, Search, X } from 'lucide-react';
 import type { Hotel, Room, User } from '../types';
 import { ownedHotelIds } from '../utils/properties';
 import {
-  PLANS, STATUS_LABEL, TRIAL_DAYS, daysLeft, effectiveStatus, findPlan, paidUntil, planCharge,
+  PLANS, STATUS_LABEL, TRIAL_DAYS, daysLeft, effectiveStatus, priceFor, findPlan, paidUntil, planCharge,
   type Billing, type EffectiveStatus, type StoredStatus
 } from '../utils/plans';
 import {
@@ -222,7 +222,7 @@ function ManageModal({ row, payments, onClose, onSaved }: {
   const [sriModulo, setSriModulo] = useState(sriModuloVigente(sub));
   const [saving, setSaving] = useState(false);
 
-  const plan = findPlan(planId) ?? PLANS[0];
+  const plan = priceFor(findPlan(planId) ?? PLANS[0], sub?.founder);
   const [payKind, setPayKind] = useState<'plan' | 'puesta_en_marcha'>('plan');
   const [payAmount, setPayAmount] = useState(String(planCharge('plan', plan, row.units, billing)));
   const [payMethod, setPayMethod] = useState<'transferencia' | 'efectivo' | 'otro'>('transferencia');

@@ -7,6 +7,7 @@ import { isNativeApp } from './platform';
 import type { Billing, StoredStatus, SubscriptionDates } from './plans';
 
 export interface Subscription extends SubscriptionDates {
+  founder?: boolean;
   id: string;
   ownerId: string;
   planId: string;
@@ -42,6 +43,7 @@ export interface PlanPayment {
 
 const toSubscription = (row: any): Subscription => ({
   id: row.id,
+  founder: row.founder_rate === true,
   ownerId: row.owner_id,
   planId: row.plan_id,
   billing: row.billing,
@@ -177,9 +179,9 @@ export async function fetchBlockedHotels(): Promise<string[]> {
  * Inicia el pago del plan con Payphone: el servidor calcula el monto y se abre la página /pago/<id>.
  * En el APK se abre en el navegador del teléfono (la Cajita no funciona dentro de la app).
  */
-export async function startPlanPayment(kind: 'plan' | 'puesta_en_marcha', planId: string, billing: Billing, sri = false, setup = false): Promise<void> {
+export async function startPlanPayment(kind: 'plan' | 'puesta_en_marcha', planId: string, billing: Billing, sri = false, setup = false, quoted?: number): Promise<void> {
   const { data, error } = await supabase.functions.invoke('payphone', {
-    body: { action: 'prepare_plan', kind, planId, billing, sri: kind === 'plan' && sri, setup: kind === 'plan' && setup }
+    body: { action: 'prepare_plan', quoted, kind, planId, billing, sri: kind === 'plan' && sri, setup: kind === 'plan' && setup }
   });
   let paymentId: string | undefined = data?.paymentId;
   let message: string | undefined = data?.error;

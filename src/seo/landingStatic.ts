@@ -75,7 +75,7 @@ function landingBody(): string {
     '<li>',
     `<h3>${e(p.name)}</h3>`,
     `<p>${e(p.desc)} ${p.props === 1 ? '1 propiedad' : `Hasta ${p.props} propiedades`}, ${p.units} unidades incluidas.</p>`,
-    `<p>${usd(p.price)} USD al mes (precio fundador; oficial ${usd(p.old)}) o ${usd(annualPrice(p.price))} USD al año. Cada unidad adicional: ${usd2(p.extraUnit)} al mes.</p>`,
+    `<p>${usd(p.price)} USD al mes (tarifa actual, referencia ${usd(p.old)}) o ${usd(annualPrice(p.price))} USD al año. Cada unidad adicional: ${usd2(p.extraUnit)} al mes.</p>`,
     '</li>'
   ].join('')).join('');
 

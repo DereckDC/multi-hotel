@@ -28,7 +28,7 @@ export interface Plan {
   old: number;
   /** Precio por mes de cada unidad que supere las incluidas. Baja al subir de plan */
   extraUnit: number;
-  /** Módulo adicional de facturación electrónica del SRI, por mes (con Roomia 5 cuesta menos) */
+  /** Módulo adicional de facturación electrónica del SRI, por mes */
   invoice: number;
   desc: string;
   soporte: string;
@@ -37,15 +37,15 @@ export interface Plan {
 
 export const PLANS: Plan[] = [
   {
-    id: 'roomia-1', name: 'Roomia 1', props: 1, units: 10, price: 29, old: 39, extraUnit: 2, invoice: 40,
+    id: 'roomia-1', name: 'Roomia 1', props: 1, units: 10, price: 34, old: 39, extraUnit: 2, invoice: 15,
     desc: 'Para una casa, departamento o hotel independiente.', soporte: 'Soporte en español', featured: false
   },
   {
-    id: 'roomia-3', name: 'Roomia 3', props: 3, units: 40, price: 69, old: 89, extraUnit: 1.75, invoice: 40,
+    id: 'roomia-3', name: 'Roomia 3', props: 3, units: 40, price: 79, old: 89, extraUnit: 1.75, invoice: 15,
     desc: 'Para anfitriones que ya manejan varias propiedades.', soporte: 'Soporte prioritario', featured: true
   },
   {
-    id: 'roomia-5', name: 'Roomia 5', props: 5, units: 100, price: 109, old: 139, extraUnit: 1.5, invoice: 30,
+    id: 'roomia-5', name: 'Roomia 5', props: 5, units: 100, price: 124, old: 139, extraUnit: 1.5, invoice: 15,
     desc: 'Para redes de departamentos o gestores turísticos.', soporte: 'Asesoría personalizada', featured: false
   }
 ];
@@ -100,6 +100,10 @@ export interface SubscriptionDates {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const foundingPrices: Record<string, number> = { 'roomia-1': 29, 'roomia-3': 69, 'roomia-5': 109 };
+export function priceFor(plan: Plan, founder = false): Plan {
+  return founder && foundingPrices[plan.id] ? { ...plan, price: foundingPrices[plan.id] } : plan;
+}
 export const findPlan = (id: string | null | undefined): Plan | undefined => PLANS.find(p => p.id === id);
 
 /** Fecha hasta la que está pagado (o hasta la que dura la prueba) */
@@ -144,15 +148,15 @@ export const STATUS_LABEL: Record<EffectiveStatus, string> = {
 export function planCharge(kind: 'plan' | 'puesta_en_marcha', plan: Plan, units: number, billing: Billing, sriProperties = 0, withSetup = false): number {
   if (kind === 'puesta_en_marcha') return SETUP_FEE;
   const sri = plan.invoice * Math.max(0, Math.floor(sriProperties));
-  const monthly = round2(monthlyCost(plan, Math.max(0, Math.floor(units))) + sri);
+  const monthly = monthlyCost(plan, Math.max(0, Math.floor(units)));
   const period = billing === 'anual' ? annualPrice(monthly) : monthly;
-  return round2(period + (withSetup ? SETUP_FEE : 0));
+  return round2(period + sri * (billing === "anual" ? 12 : 1) + (withSetup ? SETUP_FEE : 0));
 }
 
 /** Precio del módulo SRI en el período elegido, por una propiedad o por varias */
 export const sriCharge = (plan: Plan, billing: Billing, properties = 1): number => {
   const monthly = round2(plan.invoice * Math.max(0, Math.floor(properties)));
-  return billing === 'anual' ? annualPrice(monthly) : monthly;
+  return billing === "anual" ? round2(monthly * 12) : monthly;
 };
 
 /** Nueva fecha de vencimiento al pagar un período: se suma desde hoy o desde lo que ya estaba pagado */

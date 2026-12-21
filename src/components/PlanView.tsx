@@ -7,7 +7,7 @@ import { CalendarClock, Check, CreditCard, Download, Loader2 } from 'lucide-reac
 import type { Hotel, Room, User } from '../types';
 import { ownedHotelIds, unitsOfHotels } from '../utils/properties';
 import {
-  PLANS, SETUP_FEE, STATUS_LABEL, TRIAL_DAYS, ANNUAL_FREE_MONTHS, daysLeft, effectiveStatus, findPlan, paidUntil, planCharge, sriCharge, usd, usd2,
+  PLANS, SETUP_FEE, STATUS_LABEL, TRIAL_DAYS, ANNUAL_FREE_MONTHS, daysLeft, effectiveStatus, priceFor, findPlan, paidUntil, planCharge, sriCharge, usd, usd2,
   type Billing, type EffectiveStatus
 } from '../utils/plans';
 import { fetchMySubscription, fetchPlanPayments, sriModuloVigente, startPlanPayment, type PlanPayment, type Subscription } from '../utils/subscriptions';
@@ -142,7 +142,7 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
   const status = effectiveStatus(sub);
   const left = daysLeft(sub);
   const current = findPlan(sub?.planId);
-  const selected = findPlan(planId) ?? PLANS[0];
+  const selected = priceFor(findPlan(planId) ?? PLANS[0], sub?.founder);
   /** La puesta en marcha se cobra una sola vez, como adicional del pago del plan */
   const setupDue = !sub?.setupPaid;
   const setup = setupDue && withSetup;
@@ -156,7 +156,7 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
     if (busy) return;
     setBusy(kind);
     try {
-      await startPlanPayment(kind, selected.id, billing, withSri, setup);
+      await startPlanPayment(kind, selected.id, billing, withSri, setup, Math.round((kind === 'plan' ? amount : SETUP_FEE) * 100));
     } catch (err: any) {
       notify.error(err?.message || 'No se pudo iniciar el pago.');
       setBusy(null);
@@ -267,7 +267,8 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {PLANS.map(plan => {
+            {PLANS.map(base => {
+              const plan = priceFor(base, sub?.founder);
               const active = plan.id === planId;
               const price = planCharge('plan', plan, units, billing, sriProps);
               // Un plan con menos propiedades de las que ya tiene el anfitrión no se puede elegir
@@ -312,7 +313,7 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
                 Facturación electrónica del SRI · +{usd(sriCharge(selected, billing))} {billing === 'anual' ? 'al año' : 'al mes'} por propiedad
               </span>
               <span className="block text-xs text-neutral-500">
-                Módulo adicional: emite, firma y autoriza tus facturas en el SRI al hacer el check-out.{selected.id !== PLANS[PLANS.length - 1].id && ` Con ${PLANS[PLANS.length - 1].name} cuesta ${usd(sriCharge(PLANS[PLANS.length - 1], billing))}.`}
+                Módulo adicional: emite, firma y autoriza tus facturas en el SRI al hacer el check-out. El SRI se cobra los doce meses.
               </span>
             </span>
           </label>
