@@ -1,0 +1,15 @@
+dialog[data-roomia-idle] {
+  --idle-accent: #075e80;
+  position:fixed;inset:0;margin:auto;padding:0;width:min(390px,92vw);max-height:92dvh;
+  color:#102e46;background:white;border:0;border-radius:22px;
+  box-shadow:0 18px 80px #03132542;overflow:auto;
+}
+dialog[data-roomia-idle]::backdrop {background:#071321aa;backdrop-filter:blur(5px)}
+dialog[data-roomia-idle] .idle-content {padding:28px;display:grid;gap:12px;text-align:center}
+dialog[data-roomia-idle] strong {color:var(--idle-accent);font-size:14px}
+dialog[data-roomia-idle] h2 {text-align:center;margin:0;font-size:26px;line-height:1.2}
+dialog[data-roomia-idle] p {margin:0;font-size:15px;line-height:1.5}
+dialog[data-roomia-idle] [role=timer] {font:700 38px/1.4 monospace;color:var(--idle-accent)}
+dialog[data-roomia-idle] button {display:flex;justify-content:center;align-items:center;text-align:center;cursor:pointer;border:0;border-radius:12px;padding:13px;background:var(--idle-accent);color:white;font-size:15px;font-weight:600;width:100%}
+dialog[data-roomia-idle] button.idle-exit {color:var(--idle-accent);background:transparent}
+dialog[data-roomia-idle] button:focus-visible {outline:3px solid #38bdf8;outline-offset:3px}

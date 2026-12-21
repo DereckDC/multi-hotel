@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { SessionTimeout } from "./SessionTimeout";
+import { pmsMinutes } from "./sessionIdle.mjs";
 import { slugify } from './utils/hotelSlug';
 import { useHotelReviews } from './useHotelReviews';
 /**
@@ -81,6 +84,7 @@ export default function App() {
   const reviews = useHotelReviews(localReviews);
 
   // Track if user explicitly logged out or lacks active session to show login screen
+  const [loginIdentity, setLoginIdentity] = useState("");
   const [isLoggedOut, setIsLoggedOut] = useState(() => {
     try {
       const saved = localStorage.getItem('aura_hotel_pms_current_user_id');
@@ -180,11 +184,13 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log(`🔑 Supabase Auth Event: ${event}`);
       if (session?.user) {
+        setLoginIdentity(session.user.id + "." + (session.user.last_sign_in_at ?? ""));
         // Authenticated
         localStorage.setItem('aura_hotel_pms_current_user_id', JSON.stringify(session.user.id));
         switchSessionUserRef.current(session.user.id);
         setIsLoggedOut(false);
       } else if (event === 'SIGNED_OUT') {
+        setLoginIdentity("");
         // Explicitly logged out
         localStorage.removeItem('aura_hotel_pms_current_user_id');
         switchSessionUserRef.current('');
@@ -425,86 +431,6 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // Inactivity tracking: 15 minutes session timeout
-  useEffect(() => {
-    // If the user is logged out or activeUser doesn't exist, don't watch for inactivity
-    if (isLoggedOut || !activeUser) {
-      localStorage.removeItem('roomia_last_activity');
-      return;
-    }
-
-    const INACTIVITY_LIMIT_MS = 15 * 60 * 1000; // 15 minutes
-    let inactivityTimer: any;
-
-    const performAutomaticLogout = async () => {
-      console.log("⏱️ Sesión expirada por inactividad. Cerrando sesión...");
-      localStorage.removeItem('roomia_last_activity');
-      await handleLogout();
-    };
-
-    const checkInactivity = () => {
-      const lastActivityStr = localStorage.getItem('roomia_last_activity');
-      if (lastActivityStr) {
-        const lastActivity = parseInt(lastActivityStr, 10);
-        if (!isNaN(lastActivity) && Date.now() - lastActivity >= INACTIVITY_LIMIT_MS) {
-          performAutomaticLogout();
-          return true;
-        }
-      }
-      return false;
-    };
-
-    const resetInactivityTimer = () => {
-      localStorage.setItem('roomia_last_activity', Date.now().toString());
-      if (inactivityTimer) {
-        clearTimeout(inactivityTimer);
-      }
-      inactivityTimer = setTimeout(performAutomaticLogout, INACTIVITY_LIMIT_MS);
-    };
-
-    // Initialize/check on mount
-    const expired = checkInactivity();
-    if (!expired) {
-      resetInactivityTimer();
-    }
-
-    // Check periodically (every 5 seconds) to catch timeouts even if events aren't firing
-    const checkInterval = setInterval(() => {
-      checkInactivity();
-    }, 5000);
-
-    // Listen to user activity indicators
-    const userEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
-    const handleUserActivity = () => {
-      resetInactivityTimer();
-    };
-
-    userEvents.forEach(event => {
-      window.addEventListener(event, handleUserActivity);
-    });
-
-    // Handle visibility changes (e.g. mobile lock, switching tabs)
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        checkInactivity();
-      }
-    };
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleVisibilityChange);
-
-    return () => {
-      if (inactivityTimer) {
-        clearTimeout(inactivityTimer);
-      }
-      clearInterval(checkInterval);
-      userEvents.forEach(event => {
-        window.removeEventListener(event, handleUserActivity);
-      });
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleVisibilityChange);
-    };
-  }, [isLoggedOut, activeUser]);
-
   // Profile Edit Modal States
   const [showProfileModal, setShowProfileModal] = useState(false);
   const profileStepper = useFormStepper(3);
@@ -540,10 +466,12 @@ export default function App() {
     { url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=facearea&facepad=2&q=80', label: 'Socio de Negocios' }
   ];
 
-  const handleLogout = async () => {
+  const handleLogout = async (inactivity = false) => {
     try {
-      await supabase.auth.signOut();
+      const {error} = await supabase.auth.signOut(inactivity ? {scope:"local"} : undefined);
+      if (error) throw error;
     } catch (err) {
+      if (inactivity) throw err;
       console.warn('⚠️ Supabase signOut error:', err);
     }
     // Purge local storage current user ID
@@ -617,9 +545,15 @@ export default function App() {
     store.addLog(logStr, activeUser.rol, action, details);
   };
 
+  const identity = loginIdentity || activeUser?.id;
+  const timeout = !isLoggedOut && activeUser && identity && (
+    <Fragment key={identity}><SessionTimeout app="PMS" identity={identity}
+      minutes={pmsMinutes(activeUser.rol)} logout={()=>handleLogout(true)} /></Fragment>
+  );
+
   if (activeLegalDoc !== null) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#F8FAFB] flex items-center justify-center p-8"><Loader2 className="w-8 h-8 text-brand-cyan animate-spin" /></div>}>
+      <>{timeout}<Suspense fallback={<div className="min-h-screen bg-[#F8FAFB] flex items-center justify-center p-8"><Loader2 className="w-8 h-8 text-brand-cyan animate-spin" /></div>}>
         <LegalPageView
           documentType={activeLegalDoc}
           onClose={() => {
@@ -629,13 +563,14 @@ export default function App() {
           }}
           onSelectDoc={(type) => setActiveLegalDoc(type)}
         />
-      </Suspense>
+      </Suspense></>
     );
   }
 
   return (
     <div className="min-h-screen bg-[#F8FAFB] flex flex-col selection:bg-brand-cyan selection:text-brand-navy2">
       
+      {timeout}
       {/* 2. Global application Header */}
       {!showLandingPage && (
         <header className="bg-neutral-950 print:hidden w-full sticky top-0 z-40 pt-safe">
