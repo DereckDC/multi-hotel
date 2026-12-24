@@ -241,6 +241,16 @@ export default function App() {
     } catch { /* sin almacenamiento */ }
     return window.innerWidth >= 1280;
   });
+  // Si la persona no eligió, el menú acompaña al ancho de la ventana
+  useEffect(() => {
+    const ancha = window.matchMedia('(min-width: 1280px)');
+    const alCambiar = () => {
+      try { if (localStorage.getItem('roomia.menu')) return; } catch { /* sin almacenamiento */ }
+      setMenuFijo(ancha.matches);
+    };
+    ancha.addEventListener('change', alCambiar);
+    return () => ancha.removeEventListener('change', alCambiar);
+  }, []);
   const alternarMenuFijo = () => {
     setMenuFijo(!menuFijo);
     setSidebarHovered(false);

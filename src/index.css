@@ -319,6 +319,11 @@ h1, h2, h3, h4, .font-display {
   table[data-tarjetas] > tbody > tr > td > .justify-end {
     justify-content: flex-start;
   }
+  /* Un selector con texto largo se recorta dentro de su celda */
+  table[data-tarjetas] > tbody > tr > td > .flex > * {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 /* Con el dedo, los botones y enlaces chicos se tocan mejor si son más altos */

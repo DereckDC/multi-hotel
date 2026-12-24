@@ -22,3 +22,8 @@ export function fechaHora(iso?: string | null): string {
   const local = new Date(d.getTime() - 5 * 3600000).toISOString();
   return `${fechaCorta(local)}, ${local.slice(11, 16)}`;
 }
+
+/** Cambia las fechas técnicas que haya dentro de un texto guardado («del 2026-12-24 al…») */
+export function fechasLegibles(texto?: string | null): string {
+  return (texto || '').replace(/(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/g, fecha => fechaCorta(fecha));
+}

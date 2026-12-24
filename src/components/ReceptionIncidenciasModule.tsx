@@ -1,4 +1,4 @@
-import { fechaHora } from '../utils/fechas';
+import { fechaHora, fechasLegibles } from '../utils/fechas';
 import { ROL } from '../utils/estados';
 import type { UserRole } from '../types';
 import React from 'react';
@@ -133,7 +133,7 @@ export default function ReceptionIncidenciasModule({
                       <span className="px-1.5 py-0.5 bg-danger-50 text-danger-700 border border-danger-100 rounded-lg text-micro font-bold uppercase">Reporte</span>
                       <span className="text-micro font-mono text-neutral-400 font-medium">{fechaHora(log.timestamp)}</span>
                     </div>
-                    <p className="text-xs font-semibold text-neutral-800 leading-normal">{log.detalles}</p>
+                    <p className="text-xs font-semibold text-neutral-800 leading-normal">{fechasLegibles(log.detalles)}</p>
                     <p className="text-micro text-neutral-400">Registrado por: <strong className="text-neutral-600">{log.user}</strong> ({ROL[log.role as UserRole] || log.role})</p>
                   </div>
                   

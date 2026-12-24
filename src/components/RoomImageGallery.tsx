@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MediaLightbox } from './ui/MediaLightbox';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import { onImageError } from '../utils/images';
 import { useSwipe } from '../utils/useSwipe';
 
 export function isVideoUrl(url: string | undefined): boolean {
@@ -21,7 +22,7 @@ export function isVideoUrl(url: string | undefined): boolean {
   );
 }
 
-export function getMediaEmbed(url: string, className = "w-full h-full object-cover") {
+export function getMediaEmbed(url: string, className = "w-full h-full object-cover", alt = 'Foto del alojamiento') {
   if (!url) return null;
   const lower = url.toLowerCase();
   
@@ -99,9 +100,10 @@ export function getMediaEmbed(url: string, className = "w-full h-full object-cov
   return (
     <img 
       src={url} 
-      alt="Media element" 
-      className={className} 
-      referrerPolicy="no-referrer" 
+      alt={alt}
+      className={className}
+      referrerPolicy="no-referrer"
+      onError={onImageError}
     />
   );
 }
@@ -171,7 +173,7 @@ export function RoomImageGallery({ imagenes, roomNombre, className, disableLight
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.3, ease: 'easeInOut' }}
             >
-              {getMediaEmbed(displayImages[activeIndex], "w-full h-full object-cover select-none")}
+              {getMediaEmbed(displayImages[activeIndex], "w-full h-full object-cover select-none", `${roomNombre}: foto ${activeIndex + 1} de ${displayImages.length}`)}
             </motion.div>
           </AnimatePresence>
         </div>

@@ -9,7 +9,7 @@ import {HotelGuides} from "./Guide";
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { fechaCorta, fechaHora, periodoCorto } from '../utils/fechas';
+import { fechaCorta, fechaHora, fechasLegibles, periodoCorto } from '../utils/fechas';
 import { ESTADO_RESERVA, ROL } from '../utils/estados';
 import { Pager } from './Pager';
 import React, { useState } from 'react';
@@ -1892,7 +1892,7 @@ export default function AdminView({
                         <span className="text-micro uppercase font-bold text-teal-700 ">{log.action}</span>
                         <span className="text-micro bg-white border border-neutral-200 rounded-lg px-1 text-neutral-500 ">{ROL[log.role as UserRole] || log.role}</span>
                       </div>
-                      <p className="text-xs text-neutral-700 mt-1 ">{log.detalles}</p>
+                      <p className="text-xs text-neutral-700 mt-1 ">{fechasLegibles(log.detalles)}</p>
                     </div>
                     <span className="text-micro text-neutral-500 font-bold self-start sm:self-center">{log.user}</span>
                   </div>
@@ -2601,7 +2601,7 @@ export default function AdminView({
                           </div>
 
                           <p className="text-xs text-neutral-700 font-medium leading-relaxed bg-white p-2.5 rounded-xl border border-neutral-100">
-                            {log.detalles}
+                            {fechasLegibles(log.detalles)}
                           </p>
 
                           <div className="flex justify-between items-center text-micro text-neutral-400 border-t border-neutral-200/60 pt-2 ">
