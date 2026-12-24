@@ -138,12 +138,12 @@ export default function InvoicePDF({ reservation, hotel, room, guest, onClose, c
       layer="critical"
       bodyClassName="p-4 sm:p-5 space-y-4 text-neutral-900"
       header={
-        <div className="px-3 py-2.5 sm:px-4 flex items-center justify-between gap-2">
+        <div className="relative px-3 py-2.5 pr-12 sm:px-4 sm:pr-12 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <FileText className="w-4 h-4 text-teal-600 shrink-0" />
-            <h3 className="font-semibold text-neutral-800 text-xs sm:text-sm truncate">Pre-Factura</h3>
+            <h3 className="font-semibold text-neutral-800 text-xs sm:text-sm truncate">Prefactura</h3>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {facturable && (
               <Button type="button" onClick={() => setShowSri(true)} variant="secondary" size="sm" title="Emitir o consultar la factura electrónica del SRI">
                 <ReceiptText className="w-3.5 h-3.5" />
@@ -186,7 +186,7 @@ export default function InvoicePDF({ reservation, hotel, room, guest, onClose, c
               type="button"
               onClick={onClose}
               aria-label="Cerrar prefactura"
-              variant="icon"
+              variant="icon" className="absolute right-2 top-2"
             >
               <X className="w-4 h-4" />
             </Button>

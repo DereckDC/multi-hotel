@@ -204,7 +204,7 @@ export default function ReceptionRegistroModule({
           <div className="border-b border-neutral-100 pb-3 mb-4">
             <h4 className="text-base font-bold text-brand-navy1">Disponibilidad y reservas</h4>
             <p className="text-xs text-neutral-400 mt-0.5">
-              Haga click directamente en el tablero para seleccionar fechas o un número de habitación y auto-completar el formulario walk-in.
+              Toca las fechas en el calendario y se llenan solas en la reserva.
             </p>
           </div>
 
@@ -235,9 +235,6 @@ export default function ReceptionRegistroModule({
               <Calendar className="w-5 h-5 text-teal-600" />
               <h4 className="text-base font-bold text-brand-navy1">Reserva en mostrador</h4>
             </div>
-            <span className="text-micro bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider font-mono">
-              Taquilla 🛎️
-            </span>
           </div>
 
           {isSaleProperty ? (
@@ -316,7 +313,7 @@ export default function ReceptionRegistroModule({
                 </div>
 
                 <div>
-                  <label className="text-micro font-bold text-neutral-500 block mb-1">Correo Electrónico *</label>
+                  <label className="text-micro font-bold text-neutral-500 block mb-1">Correo electrónico *</label>
                   <input
                     type="email"
                     required={resType === 'new'}
@@ -329,7 +326,7 @@ export default function ReceptionRegistroModule({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-micro font-bold text-neutral-500 block mb-1">Teléfono Móvil *</label>
+                    <label className="text-micro font-bold text-neutral-500 block mb-1">Teléfono *</label>
                     <input
                       type="text"
                       required={resType === 'new'}
@@ -489,7 +486,7 @@ export default function ReceptionRegistroModule({
                   onChange={(e) => setBookRoomId(e.target.value)}
                   className="w-full text-xs border border-neutral-200 rounded-lg p-2 focus:ring-1 focus:ring-teal-500 focus:outline-none bg-white cursor-pointer"
                 >
-                  <option value="">-- Elija Habitación disponible --</option>
+                  <option value="">Elige una habitación</option>
                   {rooms
                     .filter(r => r.hotelId === receptionistHotel?.id)
                     .map(r => (
@@ -508,7 +505,7 @@ export default function ReceptionRegistroModule({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-micro font-bold text-neutral-500 block mb-1">Fecha Entrada *</label>
+                  <label className="text-micro font-bold text-neutral-500 block mb-1">Entrada *</label>
                   <input
                     type="date"
                     required
@@ -526,7 +523,7 @@ export default function ReceptionRegistroModule({
                   />
                 </div>
                 <div>
-                  <label className="text-micro font-bold text-neutral-500 block mb-1">Fecha Salida *</label>
+                  <label className="text-micro font-bold text-neutral-500 block mb-1">Salida *</label>
                   <input
                     type="date"
                     required
@@ -571,7 +568,7 @@ export default function ReceptionRegistroModule({
 
               {/* WALK-IN SERVICES SELECTOR */}
               <div className="space-y-1.5 pt-1">
-                <label className="text-micro font-bold text-neutral-500 block">Servicios del Establecimiento (Opcional):</label>
+                <label className="text-micro font-bold text-neutral-500 block">Servicios adicionales (opcional)</label>
                 {(!receptionistHotel || !receptionistHotel.serviciosDetallados || receptionistHotel.serviciosDetallados.filter((s: any) => s.estado === 'activo').length === 0) ? (
                   <p className="text-micro text-neutral-400 italic">No hay servicios específicos creados.</p>
                 ) : (
@@ -669,7 +666,7 @@ export default function ReceptionRegistroModule({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="text-micro font-bold text-neutral-500 block mb-1">Estado Reserva</label>
+                <label className="text-micro font-bold text-neutral-500 block mb-1">Estado de la reserva</label>
                 <SelectPicker label="Estado Reserva"
                   value={bookStatus}
                   onChange={(e) => setBookStatus(e.target.value as 'confirmada' | 'ocupada')}
@@ -692,7 +689,7 @@ export default function ReceptionRegistroModule({
             </div>
 
             <div>
-              <label className="text-micro font-bold text-neutral-500 block mb-1">Notas Internas:</label>
+              <label className="text-micro font-bold text-neutral-500 block mb-1">Notas internas</label>
               <textarea
                 placeholder="Instrucciones especiales..."
                 value={bookNotas}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../supabase";
+import { friendlyError } from "../utils/errors";
 import { SelectPicker } from "./ui/SelectPicker";
 import { HotelProgram, RoomiaBenefits } from "./RoomiaBenefits";
 import "./clubDesk.css";
@@ -123,7 +124,7 @@ function Program({ hotel, tab, isSuper }: any) {
       W(data);
       return true;
     } catch (e: any) {
-      E(e.message);
+      E(friendlyError(e, 'cargar'));
       return false;
     } finally {
       B(false);

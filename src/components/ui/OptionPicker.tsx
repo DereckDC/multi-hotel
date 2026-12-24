@@ -271,7 +271,7 @@ export function OptionPicker({
           open ? 'border-brand-cyan' : (dark ? 'border-white/15 hover:border-brand-cyan' : 'border-neutral-200 hover:border-brand-cyan')
         )}
       >
-        {Icon && <Icon className={cx('h-4 w-4 shrink-0', dark ? 'text-white/60' : 'text-neutral-500')} />}
+        {Icon && <Icon className={cx('max-sm:hidden h-4 w-4 shrink-0', dark ? 'text-white/60' : 'text-neutral-500')} />}
         <span className="min-w-0 flex-1">
           {!hideLabel && !small && (
             <span className={cx('block text-micro font-semibold uppercase tracking-wider', dark ? 'text-white/60' : 'text-neutral-500')}>{label}</span>

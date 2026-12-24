@@ -10,3 +10,4 @@ export { OptionPicker, type PickerOption } from './OptionPicker';
 export { SelectPicker, type SelectPickerChange } from './SelectPicker';
 export { SectionHeader, Card } from './Section';
 export { PropertySwitcher } from './PropertySwitcher';
+export { BottomNav, type BottomNavItem } from './BottomNav';

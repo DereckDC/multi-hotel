@@ -590,24 +590,11 @@ export default function ReceptionView({
     }
   };
 
-  // Simulate scanning QR Code
+  // Abrir una reserva desde la lista
   const handleSimulateScan = (resId: string) => {
-    setIsScanning(true);
-    setScanProgress(0);
     setScanError(null);
-    setScannedResult(null);
     setScannedResId(resId);
-
-    const interval = setInterval(() => {
-      setScanProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          completeScan(resId);
-          return 100;
-        }
-        return prev + 20;
-      });
-    }, 200);
+    completeScan(resId);
   };
 
   const completeScan = (resId: string) => {
@@ -615,14 +602,14 @@ export default function ReceptionView({
     const targetRes = reservations.find(r => r.id === resId || r.qrCode === resId);
     if (targetRes) {
       if (activeUser.rol === 'recepcionista' && targetRes.hotelId !== activeUser.hotelId) {
-        setScanError('no se encuentra la reservacion');
+        setScanError('No encontramos esa reserva. Revisa el código e inténtalo de nuevo.');
         setScannedResult(null);
         return;
       }
       setScannedResult(targetRes);
       onAddLog('Lectura QR', `Lectura QR de reserva "${targetRes.id}" exitoso.`);
     } else {
-      setScanError('no se encuentra la reservacion');
+      setScanError('No encontramos esa reserva. Revisa el código e inténtalo de nuevo.');
     }
   };
 
@@ -658,14 +645,14 @@ export default function ReceptionView({
     const res = reservations.find(r => r.id.toUpperCase() === cleanQuery || r.qrCode.toUpperCase() === cleanQuery);
     if (res) {
       if (activeUser.rol === 'recepcionista' && res.hotelId !== activeUser.hotelId) {
-        setScanError('no se encuentra la reservacion');
+        setScanError('No encontramos esa reserva. Revisa el código e inténtalo de nuevo.');
         setScannedResult(null);
         return;
       }
       setScannedResult(res);
       setScanError(null);
     } else {
-      setScanError('no se encuentra la reservacion');
+      setScanError('No encontramos esa reserva. Revisa el código e inténtalo de nuevo.');
       setScannedResult(null);
     }
   };
@@ -699,7 +686,7 @@ export default function ReceptionView({
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-8" id="reception-view-layout">
       
       {/* Encabezado de recepción: mismo formato que el panel de administración */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-2xl font-bold text-brand-navy1">{getTabLabel()}</h3>

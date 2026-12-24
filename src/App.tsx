@@ -19,11 +19,13 @@ import { StepPanel, StepIndicator, StepActions, useFormStepper } from './compone
 import type { LegalDocType } from './components/LegalPageView';
 import type { AdminTab } from './types';
 import { useBackHandler } from './utils/backButton';
+import { useAyudasDePantalla } from './utils/tablasMoviles';
 import { useSriModulo } from './utils/useSriModulo';
 import { PAGES, hotelMeta } from '../api/seo';
 import { setPageMeta } from './utils/pageMeta';
 import { notify } from './utils/notify';
-import { BackButton, Button, HEADER_ACTIONS_ID, MenuItem, MenuToggle, Modal, ToastHost } from './components/ui';
+import { ROL } from './utils/estados';
+import { BackButton, BottomNav, Button, HEADER_ACTIONS_ID, MenuItem, MenuToggle, Modal, ToastHost } from './components/ui';
 
 const ReceptionView = lazy(() => import('./components/ReceptionView'));
 const SupportChatDrawer = lazy(() => import('./components/SupportChatDrawer'));
@@ -38,6 +40,7 @@ import { motion, AnimatePresence } from 'motion/react';
 const STEPS_PROFILE = [{ label: 'Foto' }, { label: 'Datos personales' }, { label: 'Seguridad' }];
 
 export default function App() {
+  useAyudasDePantalla();
   const store = useHotelStore();
   const {
     activeUser,
@@ -79,7 +82,8 @@ export default function App() {
     icalFeeds = [],
     externalBlocks = [],
     refreshIcal,
-    isInitialSyncing
+    isInitialSyncing,
+    isAccountSyncing
   } = store;
   const reviews = useHotelReviews(localReviews);
 
@@ -227,7 +231,22 @@ export default function App() {
 
   // Left Sidebar Menu navigation state variables
   const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  // En pantallas anchas el menú se muestra con sus nombres; se recuerda si la persona lo cierra
+  const [menuFijo, setMenuFijo] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const guardado = localStorage.getItem('roomia.menu');
+      if (guardado) return guardado === 'abierto';
+    } catch { /* sin almacenamiento */ }
+    return window.innerWidth >= 1280;
+  });
+  const alternarMenuFijo = () => {
+    setMenuFijo(!menuFijo);
+    setSidebarHovered(false);
+    try { localStorage.setItem('roomia.menu', menuFijo ? 'cerrado' : 'abierto'); } catch { /* sin almacenamiento */ }
+  };
+  const menuAncho = menuFijo || sidebarHovered;
   // "Atrás" de Android cierra el menú abierto
   useBackHandler(sidebarOpen, () => setSidebarOpen(false));
   const [clientTab, setClientTab] = useState<'explore' | 'properties' | 'reservations'>(() => {
@@ -265,6 +284,8 @@ export default function App() {
   const [receptionActiveTab, setReceptionActiveTab] = useState<'checkin' | 'registro' | 'incidencias'>('checkin');
 
   const isSidebarActive = !showLandingPage && !showFullLoginScreen;
+  // Hay sesión pero su perfil aún no llega: se espera, en vez de mostrar por un momento la vista de invitado
+  const esperandoCuenta = !isLoggedOut && !activeUser && isAccountSyncing && openHotelId === null;
 
   const guestUser = {
     id: 'guest',
@@ -574,16 +595,13 @@ export default function App() {
       {/* 2. Global application Header */}
       {!showLandingPage && (
         <header className="bg-neutral-950 print:hidden w-full sticky top-0 z-40 pt-safe">
-          <div className={`w-full px-4 sm:px-6 h-20 flex items-center justify-between transition-all duration-300 ${
+          <div className={`w-full px-4 sm:px-6 h-16 md:h-20 flex items-center justify-between transition-all duration-300 ${
             isSidebarActive 
-              ? (sidebarOpen || sidebarHovered ? 'md:pl-[17rem]' : 'md:pl-[5rem]') 
+              ? (menuFijo ? 'md:pl-[17rem]' : 'md:pl-[5rem]') 
               : ''
           }`}>
             
             <div className="flex items-center gap-1 navbar-logo-container">
-              {!showFullLoginScreen && (
-                <MenuToggle open={sidebarOpen} onClick={() => setSidebarOpen(prev => !prev)} className="-ml-2 md:hidden" />
-              )}
               <BrandLogo size="lg" showText={true} lightText={true} />
             </div>
 
@@ -591,8 +609,7 @@ export default function App() {
               {isInitialSyncing && (
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-brand-cyan/10 border border-brand-cyan/30 text-brand-cyan rounded-full text-xs font-semibold shadow-sm animate-pulse">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-cyan" />
-                  <span className="hidden sm:inline">Actualizando catálogo...</span>
-                  <span className="sm:hidden">Actualizando...</span>
+                  <span>Cargando…</span>
                 </div>
               )}
 
@@ -673,13 +690,20 @@ export default function App() {
             active: boolean;
             onClick: () => void;
             colorClass?: string;
+            /** Título del grupo que empieza en esta opción */
+            group?: string;
           }[] = [];
+          /** Opciones que van en la barra inferior del teléfono, con su nombre corto */
+          let accesos: [string, string][] = [];
 
-          if (currentRole === 'cliente') {
+          if (esperandoCuenta) {
+            // El menú aparece con las opciones de su rol cuando se sepa quién es
+          } else if (currentRole === 'cliente') {
+            accesos = [['Hoteles', 'Hoteles'], ['Propiedades', 'Casas'], ['Mis reservas', 'Reservas'], isLoggedOut ? ['Iniciar sesión', 'Ingresar'] : ['Mi perfil', 'Perfil']];
             menuItems.push(
               {
                 icon: Compass,
-                label: "Explorar Hoteles",
+                label: "Hoteles",
                 active: clientTab === 'explore' && openHotelId === null,
                 onClick: () => { setClientTab('explore'); setOpenHotelId(null); setSidebarOpen(false); }
               },
@@ -691,7 +715,7 @@ export default function App() {
               },
               {
                 icon: CalendarDays,
-                label: "Mis Reservas",
+                label: "Mis reservas",
                 active: clientTab === 'reservations',
                 onClick: () => { setClientTab('reservations'); setOpenHotelId(null); setSidebarOpen(false); }
               }
@@ -701,19 +725,19 @@ export default function App() {
               menuItems.push(
                 {
                   icon: UserIcon,
-                  label: "Mi Perfil",
+                  label: "Mi perfil",
                   active: false,
                   onClick: () => { openProfileModal(); setSidebarOpen(false); }
                 },
                 {
                   icon: Briefcase,
-                  label: "Ser Anfitrión",
+                  label: "Ser anfitrión",
                   active: false,
                   onClick: () => { setShowLandingPage(true); setSidebarOpen(false); }
                 },
                 {
                   icon: LogOut,
-                  label: "Cerrar Sesión",
+                  label: "Cerrar sesión",
                   active: false,
                   onClick: () => { handleLogout(); setSidebarOpen(false); },
                   colorClass: "text-danger-400 hover:text-danger-300 hover:bg-danger-950/20"
@@ -723,23 +747,24 @@ export default function App() {
               menuItems.push(
                 {
                   icon: LogIn,
-                  label: "Iniciar Sesión",
+                  label: "Iniciar sesión",
                   active: false,
                   onClick: () => { setShowFullLoginScreen(true); setSidebarOpen(false); }
                 },
                 {
                   icon: Briefcase,
-                  label: "Ser Anfitrión",
+                  label: "Ser anfitrión",
                   active: false,
                   onClick: () => { setShowLandingPage(true); setSidebarOpen(false); }
                 }
               );
             }
           } else if (currentRole === 'recepcionista' || ((currentRole === 'hotel_admin' || currentRole === 'super_admin') && viewOverride === 'reception')) {
+            accesos = [['Check-In / QR', 'Check-in'], ['Registro / Walk-In', 'Registro'], ['Incidencias', 'Incidencias']];
             if (currentRole === 'hotel_admin' || currentRole === 'super_admin') {
               menuItems.push({
                 icon: Shield,
-                label: "Ir a Módulo Admin",
+                label: "Ir a administración",
                 active: false,
                 onClick: () => { setViewOverride('admin'); setSidebarOpen(false); },
                 colorClass: "text-warning-400 hover:text-warning-300 hover:bg-warning-950/20"
@@ -767,126 +792,62 @@ export default function App() {
               },
               {
                 icon: UserIcon,
-                label: "Mi Perfil",
+                label: "Mi perfil",
                 active: false,
                 onClick: () => { openProfileModal(); setSidebarOpen(false); }
               },
               {
                 icon: LogOut,
-                label: "Cerrar Sesión",
+                label: "Cerrar sesión",
                 active: false,
                 onClick: () => { handleLogout(); setSidebarOpen(false); },
                 colorClass: "text-danger-400 hover:text-danger-300 hover:bg-danger-950/20"
               }
             );
           } else {
-            // Admin views
-            menuItems.push({
-              icon: Key,
-              label: "Ir a Recepción",
-              active: false,
-              onClick: () => { setViewOverride('reception'); setSidebarOpen(false); },
-              colorClass: "text-teal-400 hover:text-teal-300 hover:bg-teal-950/20"
+            // Administración: primero lo de cada día, agrupado para encontrarlo rápido
+            accesos = [['Dashboard', 'Resumen'], ['Reservas', 'Reservas'], ['Habitaciones', 'Cuartos'], ['Ir a recepción', 'Recepción']];
+            const esSuper = activeUser?.rol === 'super_admin';
+            const pestana = (icon: any, label: string, tab: AdminTab, group?: string) => ({
+              icon,
+              label,
+              group,
+              active: adminActiveTab === tab,
+              onClick: () => { setAdminActiveTab(tab); setSidebarOpen(false); }
             });
-
             menuItems.push(
               {
-                icon: LayoutDashboard,
-                label: "Dashboard",
-                active: adminActiveTab === 'dashboard',
-                onClick: () => { setAdminActiveTab('dashboard'); setSidebarOpen(false); }
+                icon: Key,
+                label: "Ir a recepción",
+                active: false,
+                onClick: () => { setViewOverride('reception'); setSidebarOpen(false); },
+                colorClass: "text-teal-400 hover:text-teal-300 hover:bg-teal-950/20"
               },
-              {
-                icon: Building2,
-                label: "Hoteles",
-                active: adminActiveTab === 'hotels',
-                onClick: () => { setAdminActiveTab('hotels'); setSidebarOpen(false); }
-              },
-              {
-                icon: Home,
-                label: "Propiedades",
-                active: adminActiveTab === 'properties',
-                onClick: () => { setAdminActiveTab('properties'); setSidebarOpen(false); }
-              },
-              {
-                icon: KeyRound,
-                label: "Habitaciones",
-                active: adminActiveTab === 'rooms',
-                onClick: () => { setAdminActiveTab('rooms'); setSidebarOpen(false); }
-              },
-              {
-                icon: Users,
-                label: "Usuarios",
-                active: adminActiveTab === 'users',
-                onClick: () => { setAdminActiveTab('users'); setSidebarOpen(false); }
-              },
-              {
-                icon: CalendarDays,
-                label: "Reservas",
-                active: adminActiveTab === 'reservations',
-                onClick: () => { setAdminActiveTab('reservations'); setSidebarOpen(false); }
-              },
-              {
-                icon: DollarSign,
-                label: "Reembolsos",
-                active: adminActiveTab === 'refunds',
-                onClick: () => { setAdminActiveTab('refunds'); setSidebarOpen(false); }
-              },
-              {
-                icon: ShieldAlert,
-                label: "Incidencias",
-                active: adminActiveTab === 'incidents',
-                onClick: () => { setAdminActiveTab('incidents'); setSidebarOpen(false); }
-              },
-              {
-                icon: Star, label: "Fidelización", active: adminActiveTab === 'club',
-                onClick: () => {setAdminActiveTab('club');setSidebarOpen(false);}
-              },
-              {
-                icon: Compass, label: "Guía turística", active: adminActiveTab === 'guide',
-                onClick: () => {setAdminActiveTab('guide');setSidebarOpen(false);}
-              },
-              {
-                icon: ClipboardList,
-                label: "Bitácora",
-                active: adminActiveTab === 'logs',
-                onClick: () => { setAdminActiveTab('logs'); setSidebarOpen(false); }
-              },
-              ...(activeUser?.rol === 'super_admin' || (activeUser?.rol === 'hotel_admin' && sriModulo === true)
-                ? [{
-                    icon: ReceiptText,
-                    label: "Facturación SRI",
-                    active: adminActiveTab === 'billing',
-                    onClick: () => { setAdminActiveTab('billing'); setSidebarOpen(false); }
-                  }]
+              pestana(LayoutDashboard, 'Dashboard', 'dashboard'),
+              pestana(CalendarDays, 'Reservas', 'reservations', 'Día a día'),
+              pestana(ShieldAlert, 'Incidencias', 'incidents'),
+              pestana(DollarSign, 'Reembolsos', 'refunds'),
+              pestana(Building2, 'Hoteles', 'hotels', 'Establecimientos'),
+              pestana(KeyRound, 'Habitaciones', 'rooms'),
+              pestana(Home, 'Propiedades', 'properties'),
+              pestana(Star, 'Fidelización', 'club', 'Huéspedes'),
+              pestana(Compass, 'Guía turística', 'guide'),
+              pestana(ClipboardList, esSuper ? 'Opiniones y bitácora' : 'Opiniones', 'logs'),
+              ...(esSuper ? [pestana(QrCode, 'Material físico', 'materials')] : []),
+              pestana(Users, 'Usuarios', 'users', 'Administración'),
+              ...(esSuper || (activeUser?.rol === 'hotel_admin' && sriModulo === true)
+                ? [pestana(ReceiptText, 'Facturación SRI', 'billing')]
                 : []),
-              ...(activeUser?.rol === 'super_admin'
-                ? [{
-                    icon: QrCode,
-                    label: "Material físico",
-                    active: adminActiveTab === 'materials',
-                    onClick: () => { setAdminActiveTab('materials'); setSidebarOpen(false); }
-                  }, {
-                    icon: Wallet,
-                    label: "Suscripciones",
-                    active: adminActiveTab === 'subscriptions',
-                    onClick: () => { setAdminActiveTab('subscriptions'); setSidebarOpen(false); }
-                  }]
-                : [{
-                    icon: CreditCard,
-                    label: "Mi plan",
-                    active: adminActiveTab === 'plan',
-                    onClick: () => { setAdminActiveTab('plan'); setSidebarOpen(false); }
-                  }]),
+              esSuper ? pestana(Wallet, 'Suscripciones', 'subscriptions') : pestana(CreditCard, 'Mi plan', 'plan'),
               {
                 icon: UserIcon,
-                label: "Mi Perfil",
+                label: "Mi perfil",
                 active: false,
                 onClick: () => { openProfileModal(); setSidebarOpen(false); }
               },
               {
                 icon: LogOut,
-                label: "Cerrar Sesión",
+                label: "Cerrar sesión",
                 active: false,
                 onClick: () => { handleLogout(); setSidebarOpen(false); },
                 colorClass: "text-danger-400 hover:text-danger-300 hover:bg-danger-950/20"
@@ -896,18 +857,26 @@ export default function App() {
 
           const renderMenuItems = (isExpanded: boolean) => {
             return menuItems.map((item, index) => (
-              <MenuItem
-                key={index}
-                id={`sidebar-item-${index}`}
-                icon={item.icon}
-                label={item.label}
-                active={item.active}
-                colorClass={item.colorClass}
-                expanded={isExpanded}
-                onClick={item.onClick}
-              />
+              <Fragment key={item.label}>
+                {item.group && (isExpanded
+                  ? <p className="px-3 pb-1 pt-4 text-micro font-semibold uppercase tracking-wider text-neutral-300/80">{item.group}</p>
+                  : <div className="mx-3 my-2 h-px bg-white/10" />)}
+                <MenuItem
+                  id={`sidebar-item-${index}`}
+                  icon={item.icon}
+                  label={item.label}
+                  active={item.active}
+                  colorClass={item.colorClass}
+                  expanded={isExpanded}
+                  onClick={item.onClick}
+                />
+              </Fragment>
             ));
           };
+          const barra = accesos.flatMap(([nombre, corto]) => {
+            const opcion = menuItems.find(m => m.label === nombre);
+            return opcion ? [{ ...opcion, label: corto }] : [];
+          });
 
           return (
             <div className="flex-1 flex flex-row relative min-h-[calc(100vh-5rem)]">
@@ -924,8 +893,8 @@ export default function App() {
                   quedaba montado (alto 0) después de cerrarse */}
                 {sidebarOpen && (
                   <div
-                    className="fixed md:hidden left-0 right-0 w-full bg-neutral-950 z-40 shadow-xl overflow-hidden flex flex-col animate-fade-in"
-                    style={{ top: 'calc(5rem + var(--safe-top))' }}
+                    className="fixed md:hidden left-0 right-0 w-full bg-neutral-950 z-40 shadow-xl overflow-hidden flex flex-col rounded-t-2xl animate-sheet-up"
+                    style={{ bottom: 'calc(var(--alto-barra) + var(--safe-bottom))' }}
                     id="mobile-dropdown-menu"
                   >
                     <div className="py-4 px-4 space-y-1.5 max-h-[70vh] overflow-y-auto overflow-x-hidden">
@@ -939,11 +908,11 @@ export default function App() {
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-white truncate">
-                            {isLoggedOut || !activeUser ? 'Invitado' : `${activeUser.nombre}`}
+                            {esperandoCuenta ? 'Cargando…' : isLoggedOut || !activeUser ? 'Invitado' : `${activeUser.nombre}`}
                           </p>
                           {!(isLoggedOut || !activeUser) && (
                             <p className="text-micro text-brand-cyan truncate mt-0.5 uppercase tracking-wider">
-                              {activeUser.rol.replace('_', ' ')}
+                              {ROL[activeUser.rol]}
                             </p>
                           )}
                         </div>
@@ -954,12 +923,14 @@ export default function App() {
 
 
 
+              {!esperandoCuenta && <BottomNav items={barra} menuOpen={sidebarOpen} onMenu={() => setSidebarOpen(prev => !prev)} />}
+
               {/* Desktop Sidebar (Always overlaying on the left, full height top to bottom) */}
               <aside
                 onMouseEnter={() => setSidebarHovered(true)}
                 onMouseLeave={() => setSidebarHovered(false)}
                 className={`bg-neutral-950 flex flex-col justify-between transition-all duration-300 shrink-0 z-50 h-screen ${
-                  sidebarOpen || sidebarHovered
+                  menuAncho
                     ? 'w-64'
                     : 'w-16'
                 } fixed top-0 bottom-0 left-0 overflow-hidden print:hidden hidden md:flex pt-safe`}
@@ -967,31 +938,31 @@ export default function App() {
               >
                 {/* Botón de menú, a la altura del encabezado */}
                 <div className={`h-20 flex items-center shrink-0 transition-all duration-300 ${
-                  sidebarOpen || sidebarHovered ? 'px-3' : 'justify-center'
+                  menuAncho ? 'px-3' : 'justify-center'
                 }`}>
                   <MenuToggle
-                    open={sidebarOpen}
-                    onClick={() => setSidebarOpen(prev => !prev)}
-                    showLabel={sidebarOpen || sidebarHovered}
+                    open={menuFijo}
+                    onClick={alternarMenuFijo}
+                    showLabel={menuAncho}
                   />
                 </div>
 
                 <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-1">
-                  {renderMenuItems(sidebarOpen || sidebarHovered)}
+                  {renderMenuItems(menuAncho)}
                 </div>
                 <div className="p-4 bg-white/5">
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-full bg-brand-cyan/10 flex items-center justify-center text-brand-cyan shrink-0">
                       <UserIcon className="w-4 h-4" />
                     </div>
-                    {(sidebarOpen || sidebarHovered) && (
+                    {menuAncho && (
                       <div className="min-w-0 transition-opacity duration-300">
                         <p className="text-xs font-bold text-white truncate leading-tight">
-                          {isLoggedOut || !activeUser ? 'Invitado' : `${activeUser.nombre}`}
+                          {esperandoCuenta ? 'Cargando…' : isLoggedOut || !activeUser ? 'Invitado' : `${activeUser.nombre}`}
                         </p>
                         {!(isLoggedOut || !activeUser) && (
                           <p className="text-micro text-brand-cyan truncate mt-0.5 uppercase tracking-wider">
-                            {activeUser.rol.replace('_', ' ')}
+                            {ROL[activeUser.rol]}
                           </p>
                         )}
                       </div>
@@ -1002,7 +973,7 @@ export default function App() {
 
               {/* Main workspace container with dynamic left padding to account for fixed sidebar */}
               <div className={`flex-1 min-w-0 flex flex-col transition-all duration-300 ${
-                sidebarOpen || sidebarHovered ? 'md:pl-64' : 'md:pl-16'
+                menuFijo ? 'md:pl-64' : 'md:pl-16'
               }`}>
                 <main className="flex-1 pb-16">
                   <AnimatePresence mode="wait">
@@ -1013,7 +984,7 @@ export default function App() {
                       exit={{ opacity: 0, y: -15 }}
                       transition={{ duration: 0.25, ease: 'easeInOut' }}
                     >
-                      {isLoggedOut || !activeUser ? (
+                      {esperandoCuenta ? <LoadingSkeletonView /> : isLoggedOut || !activeUser ? (
                         <ClientView
                           hotels={hotels}
                           rooms={rooms}
@@ -1061,11 +1032,13 @@ export default function App() {
                               onActiveTabChange={setClientTab}
                               onRefreshCatalog={store.refreshCatalogFromSupabase}
                               isLoading={isInitialSyncing}
+                              isLoadingBookings={isAccountSyncing}
                             />
                           )}
 
+                          {activeUser.rol !== 'cliente' && (isInitialSyncing || isAccountSyncing) ? <LoadingSkeletonView /> : <>
                           {(activeUser?.rol === 'recepcionista' || ((activeUser?.rol === 'hotel_admin' || activeUser?.rol === 'super_admin') && viewOverride === 'reception')) && (
-                            <Suspense fallback={<div className="p-12 flex justify-center items-center"><Loader2 className="w-8 h-8 text-brand-cyan animate-spin" /></div>}>
+                            <Suspense fallback={<LoadingSkeletonView />}>
                               <ReceptionView
                                 onChangeActiveHotel={setActiveHotelId}
                                 hotels={hotels}
@@ -1089,7 +1062,7 @@ export default function App() {
                           )}
 
                           {((activeUser?.rol === 'hotel_admin' || activeUser?.rol === 'super_admin') && viewOverride !== 'reception') && (
-                            <Suspense fallback={<div className="p-12 flex justify-center items-center"><Loader2 className="w-8 h-8 text-brand-cyan animate-spin" /></div>}>
+                            <Suspense fallback={<LoadingSkeletonView />}>
                               <AdminView
                                 onChangeActiveHotel={setActiveHotelId}
                                 hotels={hotels}
@@ -1124,6 +1097,7 @@ export default function App() {
                               />
                             </Suspense>
                           )}
+                          </>}
                         </>
                       )}
                     </motion.div>
@@ -1167,9 +1141,9 @@ export default function App() {
       )}
 
       {/* 4. Tiny visual footer */}
-      <footer className={`py-12 text-center text-micro font-mono print:hidden space-y-4 bg-neutral-950 text-[#A8B2BD] transition-all duration-300 ${
+      <footer className={`py-8 md:py-12 text-center text-micro font-mono print:hidden space-y-4 bg-neutral-950 text-[#A8B2BD] transition-all duration-300 ${
         isSidebarActive 
-          ? (sidebarOpen || sidebarHovered ? 'md:pl-64' : 'md:pl-16') 
+          ? (menuFijo ? 'md:pl-64' : 'md:pl-16') 
           : ''
       }`}>
         <p className="text-white/80 font-semibold select-none">© 2026 Roomia PMS · Maqyasoft</p>
@@ -1221,7 +1195,7 @@ export default function App() {
           layer="critical"
           size="lg"
           title="Actualizar datos de perfil"
-          subtitle={`Rol actual: ${activeUser?.rol ? activeUser.rol.replace('_', ' ') : 'Cliente'}`}
+          subtitle={`Tu rol: ${activeUser ? ROL[activeUser.rol] : 'Cliente'}`}
           bodyClassName="p-0"
         >
         {activeUser?.rol === 'cliente' && <RoomiaBenefits initiallyOpen={expandClub} />}
@@ -1417,7 +1391,7 @@ export default function App() {
 
             {forcedPassSuccess && (
               <div className="bg-success-50 border border-success-200 text-success-800 p-3 rounded-xl text-xs flex items-center gap-2 animate-fade-in">
-                <Check className="w-4.5 h-4.5 text-success-600 shrink-0" />
+                <Check className="w-4.5 h-4.5 text-success-700 shrink-0" />
                 <span>{forcedPassSuccess}</span>
               </div>
             )}

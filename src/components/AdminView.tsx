@@ -9,6 +9,9 @@ import {HotelGuides} from "./Guide";
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { fechaCorta, fechaHora, periodoCorto } from '../utils/fechas';
+import { ESTADO_RESERVA, ROL } from '../utils/estados';
+import { Pager } from './Pager';
 import React, { useState } from 'react';
 import { Hotel, Room, User, Reservation, RoomStatus, UserRole, Review, RoomPriceVariation, IcalFeed, ExternalBlock, AdminTab } from '../types';
 import { RoomReservationCalendar } from './RoomReservationCalendar';
@@ -358,7 +361,13 @@ export default function AdminView({
     });
   };
 
-  const paginatedReservations = getFilteredReservations();
+  // Reservas en páginas: con todas a la vez, la lista era demasiado larga en el teléfono
+  const RESERVAS_POR_PAGINA = 10;
+  const reservasFiltradas = getFilteredReservations();
+  const [reservasPage, setReservasPage] = useState(1);
+  React.useEffect(() => { setReservasPage(1); }, [searchResQuery, statusFilter, resHotelFilter]);
+  const paginaReservas = Math.min(reservasPage, Math.max(1, Math.ceil(reservasFiltradas.length / RESERVAS_POR_PAGINA)));
+  const paginatedReservations = reservasFiltradas.slice((paginaReservas - 1) * RESERVAS_POR_PAGINA, paginaReservas * RESERVAS_POR_PAGINA);
 
   // Stats recalculations based on localized filter, role boundary, and date range parameters
   const getFilteredStats = () => {
@@ -743,7 +752,7 @@ export default function AdminView({
       case 'users':
         return 'Usuarios';
       case 'logs':
-        return 'Auditoría / Bitácora';
+        return isSuper ? 'Opiniones y bitácora' : 'Opiniones';
       case 'reservations':
         return 'Reservas';
       case 'refunds':
@@ -792,7 +801,7 @@ export default function AdminView({
         label: 'Reembolso Completo (100%)',
         color: 'bg-success-50 text-success-800 border-success-200',
         applyRefund: true,
-        desc: '🟢 Reembolso del 100% de lo abonado. Cancelación temprana sin costo administrativo.'
+        desc: 'Reembolso del 100% de lo abonado. Cancelación temprana sin costo administrativo.'
       };
     } else if (days >= 7) {
       return {
@@ -800,7 +809,7 @@ export default function AdminView({
         label: 'Reembolso Parcial (50%)',
         color: 'bg-info-50 text-info-800 border-info-200',
         applyRefund: true,
-        desc: '🔵 Reembolso del 50% de lo abonado. Retención por bloqueo de habitación.'
+        desc: 'Reembolso del 50% de lo abonado. Retención por bloqueo de habitación.'
       };
     } else if (days >= 3) {
       return {
@@ -808,7 +817,7 @@ export default function AdminView({
         label: 'Reembolso Mínimo (20%)',
         color: 'bg-warning-50 text-warning-800 border-warning-200',
         applyRefund: true,
-        desc: '🟡 Reembolso del 20% de lo abonado. Penalidad moderada por cancelación corta.'
+        desc: 'Reembolso del 20% de lo abonado. Penalidad moderada por cancelación corta.'
       };
     } else {
       return {
@@ -816,7 +825,7 @@ export default function AdminView({
         label: 'Penalización Completa (0%)',
         color: 'bg-danger-50 text-danger-800 border-danger-200',
         applyRefund: true,
-        desc: '🔴 Reembolso del 0%. No aplica devolución de dinero por cancelación tardía (menos de 3 días).'
+        desc: 'Reembolso del 0%. No aplica devolución de dinero por cancelación tardía (menos de 3 días).'
       };
     }
   };
@@ -872,7 +881,7 @@ export default function AdminView({
 
   /** Rol de quien usa el panel, junto al título de cada pestaña */
   const roleBadge = (
-    <Badge tone={activeUser.rol === 'super_admin' ? 'brand' : 'info'}>
+    <Badge tone={activeUser.rol === 'super_admin' ? 'brand' : 'info'} className="max-sm:hidden">
       {activeUser.rol === 'super_admin' ? 'Superadministrador' : 'Administrador de hotel'}
     </Badge>
   );
@@ -965,7 +974,7 @@ export default function AdminView({
 
       {/* El Dashboard tiene su propio encabezado (con el período); el resto de pestañas, este */}
       {adminTab !== 'dashboard' && adminTab !== 'plan' && adminTab !== 'subscriptions' && adminTab !== 'billing' && (
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-2xl font-bold text-brand-navy1">{getTabLabel()}</h3>
             {roleBadge}
@@ -1024,11 +1033,11 @@ export default function AdminView({
         <div className="space-y-6 animate-fade-in">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h4 className="text-lg font-bold leading-tight text-brand-navy1">Hoteles ({allowedOnlyHotels.length})</h4>
-              <p className="mt-1 text-sm text-neutral-500">
+              <p className="text-sm text-neutral-500">
+                <b className="text-brand-navy1">{allowedOnlyHotels.length} {allowedOnlyHotels.length === 1 ? 'hotel' : 'hoteles'}.</b>{' '}
                 {isSuper
                   ? 'Agrega, desactiva o edita las fichas de los hoteles.'
-                  : 'Edita la información pública, los servicios y las políticas de tu hotel.'
+                  : 'Edita la información pública, los servicios y las políticas.'
                 }
               </p>
             </div>
@@ -1179,15 +1188,15 @@ export default function AdminView({
 
                 <div className="grid grid-cols-2 gap-2 text-micro text-neutral-500 pt-3 border-t border-neutral-100 items-center">
                   <div>
-                    <span className="text-neutral-400 font-medium">Ubicación Física:</span>
+                    <span className="text-neutral-400 font-medium">Ubicación:</span>
                     <p className="truncate block font-semibold text-neutral-700 max-w-[130px]">{h.ubicacion}</p>
                   </div>
                   <div>
-                    <span className="text-neutral-400 font-medium">Configuración de Suites:</span>
+                    <span className="text-neutral-400 font-medium">Habitaciones:</span>
                     <p className="font-semibold text-neutral-800">
                       {h.tipoEstablecimiento === 'casa' || h.tipoEstablecimiento === 'departamento' 
                         ? '1 Alquiler Completo'
-                        : `${rooms.filter(r => r.hotelId === h.id).length} suites registradas`
+                        : `${rooms.filter(r => r.hotelId === h.id).length} registradas`
                       }
                     </p>
                   </div>
@@ -1204,8 +1213,8 @@ export default function AdminView({
         <div className="space-y-6 animate-fade-in ">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h4 className="text-lg font-bold leading-tight text-brand-navy1">Propiedades ({allowedOnlyProperties.length})</h4>
-              <p className="mt-1 text-sm text-neutral-500">
+              <p className="text-sm text-neutral-500">
+                <b className="text-brand-navy1">{allowedOnlyProperties.length} {allowedOnlyProperties.length === 1 ? 'propiedad' : 'propiedades'}.</b>{' '}
                 Casas y departamentos en alquiler o en venta, con el contacto del propietario.
               </p>
             </div>
@@ -1373,11 +1382,11 @@ export default function AdminView({
 
                   <div className="grid grid-cols-2 gap-2 text-micro text-neutral-500 pt-3 border-t border-neutral-100 ">
                     <div>
-                      <span className="text-neutral-400 font-medium">Ubicación Física:</span>
+                      <span className="text-neutral-400 font-medium">Ubicación:</span>
                       <p className="truncate block font-semibold text-neutral-700">{h.ubicacion}</p>
                     </div>
                     <div>
-                      <span className="text-neutral-400 font-medium ">Finalidad Comercial:</span>
+                      <span className="text-neutral-400 font-medium ">Finalidad:</span>
                       <p className="font-semibold text-teal-700 uppercase tracking-wide">
                         {h.finalidad === 'venta' ? 'Propiedad en Venta' : 'Alquiler Temporario'}
                       </p>
@@ -1406,8 +1415,8 @@ export default function AdminView({
         <div className="space-y-6 animate-fade-in ">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h4 className="text-lg font-bold leading-tight text-brand-navy1">Habitaciones ({allowedRooms.length})</h4>
-              <p className="mt-1 text-sm text-neutral-500">Capacidad, camas, nombres y precios de cada habitación.</p>
+              <p className="text-sm text-neutral-500">
+                <b className="text-brand-navy1">{allowedRooms.length} {allowedRooms.length === 1 ? 'habitación' : 'habitaciones'}.</b>{' '}Capacidad, camas, nombres y precios de cada habitación.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -1436,30 +1445,28 @@ export default function AdminView({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(isSuper || allowedHotels.length > 1) && (
-            <div className="bg-white p-4 rounded-2xl border border-neutral-200 shadow-sm" id="super-admin-hotel-select-panel">
               <SelectPicker label="Establecimiento" showLabel
                 id="super-admin-selected-hotel-dropdown"
                 value={superAdminSelectedHotelId}
                 onChange={(e) => setSuperAdminSelectedHotelId(e.target.value)}
-                className="text-xs font-semibold text-neutral-700 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-xl p-3 focus:outline-none cursor-pointer w-full md:max-w-md transition-colors"
+                className="text-xs font-semibold text-neutral-700 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-xl p-3 focus:outline-none cursor-pointer w-full transition-colors"
               >
-                <option value="all">Mostrar todos {isSuper ? '' : 'mis'} los establecimientos ({isSuper ? rooms.length : rooms.filter(r => allowedHotels.some(ah => ah.id === r.hotelId)).length} habitaciones)</option>
+                <option value="all">{isSuper ? 'Todos los establecimientos' : 'Todos mis establecimientos'} ({isSuper ? rooms.length : rooms.filter(r => allowedHotels.some(ah => ah.id === r.hotelId)).length} habitaciones)</option>
                 {allowedHotels.map(h => (
-                  <option key={h.id} value={h.id}>{h.nombre} ({rooms.filter(r => r.hotelId === h.id).length} habitaciones registradas)
+                  <option key={h.id} value={h.id}>{h.nombre} ({rooms.filter(r => r.hotelId === h.id).length} habitaciones)
                   </option>
                 ))}
               </SelectPicker>
-            </div>
           )}
 
-          <div className="bg-white p-4 rounded-2xl border border-neutral-200 shadow-sm">
-            <SelectPicker label="Ordenar por precio" showLabel
+            <SelectPicker label="Ordenar" showLabel
               value={adminRoomSortOrder}
               onChange={(e) => setAdminRoomSortOrder(e.target.value as 'asc' | 'desc' | '')}
-              className="text-xs font-semibold text-neutral-700 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-xl px-3 py-2 focus:outline-none cursor-pointer w-full sm:w-auto transition-colors"
+              className="text-xs font-semibold text-neutral-700 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-xl px-3 py-2 focus:outline-none cursor-pointer w-full transition-colors"
             >
-              <option value="">Predeterminado (Número de habitación)</option>
+              <option value="">Por número de habitación</option>
               <option value="asc">Precio: de menor a mayor</option>
               <option value="desc">Precio: de mayor a menor</option>
             </SelectPicker>
@@ -1481,7 +1488,7 @@ export default function AdminView({
             }).map(room => {
               const h = allowedHotels.find(ht => ht.id === room.hotelId);
               return (
-                <div key={room.id} className="bg-white rounded-xl p-4 border border-neutral-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-sm transition-all shadow-inner min-w-0">
+                <div key={room.id} className="bg-white rounded-xl p-4 border border-neutral-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-sm transition-all shadow-sm min-w-0">
                   <div className="flex gap-4 min-w-0">
                     <img
                       src={room.imagenes[0]}
@@ -1492,12 +1499,12 @@ export default function AdminView({
                     />
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-micro bg-neutral-100 px-1.5 py-0.5 rounded-lg font-mono font-bold">Cuarto {room.numero}</span>
+                        <span className="text-micro bg-neutral-100 px-1.5 py-0.5 rounded-lg font-mono font-bold">N.º {room.numero}</span>
                         <span className="text-micro bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded-lg font-semibold">{room.tipo}</span>
-                        <span className="text-micro text-neutral-400 font-normal">Hotel: {h?.nombre || `Hotel Desconocido (${room.hotelId})`}</span>
+                        <span className="text-micro text-neutral-400 font-normal">{h?.nombre || 'Sin establecimiento'}</span>
                       </div>
                       <h5 className="font-bold text-neutral-800 text-sm mt-1">{room.nombre}</h5>
-                      <p className="text-micro text-neutral-400">Capacidad: {room.capacidad} personas / Camas: {room.camas}</p>
+                      <p className="text-micro text-neutral-400">{room.capacidad} {room.capacidad === 1 ? 'persona' : 'personas'} · {room.camas} {room.camas === 1 ? 'cama' : 'camas'}</p>
                     </div>
                   </div>
 
@@ -1542,7 +1549,7 @@ export default function AdminView({
                         variant="secondary" size="sm"
                       >
                         <TrendingUp className="w-3 h-3 text-teal-600" />
-                        <span>Precios Variables</span>
+                        <span>Precios especiales</span>
                       </Button>
 
                       <Button
@@ -1598,8 +1605,7 @@ export default function AdminView({
       {adminTab === 'users' && (
         <div className="space-y-6 animate-fade-in">
           <div className="min-w-0">
-            <h4 className="text-lg font-bold leading-tight text-brand-navy1">Usuarios y roles</h4>
-            <p className="mt-1 text-sm text-neutral-500">Consulta los usuarios registrados y cambia su rol.</p>
+            <p className="text-sm text-neutral-500">Consulta los usuarios registrados y cambia su rol.</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
@@ -1609,11 +1615,11 @@ export default function AdminView({
                   <tr className="border-b border-neutral-100 bg-neutral-50 text-neutral-400 uppercase tracking-wider text-micro">
                     <th className="py-3 px-4">Usuario</th>
                     <th className="py-3 px-4">Contacto</th>
-                    <th className="py-3 px-4">Cédula / Identificación</th>
-                    <th className="py-3 px-4">Estado Cuenta</th>
-                    <th className="py-3 px-4 text-center">Rol del Sistema</th>
-                    <th className="py-3 px-4 text-left">Hotel Enlazado</th>
-                    <th className="py-3 px-4 text-right">Acción Rol / Seguridad</th>
+                    <th className="py-3 px-4">Identificación</th>
+                    <th className="py-3 px-4">Estado</th>
+                    <th className="py-3 px-4 text-center">Rol</th>
+                    <th className="py-3 px-4 text-left">Establecimiento</th>
+                    <th className="py-3 px-4 text-right">Cambiar rol</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -1625,7 +1631,7 @@ export default function AdminView({
                           <img src={u.avatar} alt="User profile" className="w-8 h-8 rounded-full border border-neutral-200 shrink-0" />
                           <div>
                             <span>{u.nombre} {u.apellido}</span>
-                            {isSelf && <span className="text-micro bg-neutral-900 text-white font-normal ml-2 py-0.5 px-1.5 rounded-lg uppercase">Usted</span>}
+                            {isSelf && <span className="text-micro bg-neutral-900 text-white font-normal ml-2 py-0.5 px-1.5 rounded-lg uppercase">Tú</span>}
                           </div>
                         </td>
                         <td className="py-3 px-4">
@@ -1635,9 +1641,14 @@ export default function AdminView({
                         <td className="py-3 px-4 font-mono">{u.documento}</td>
                         <td className="py-3 px-4">
                           <button
-                            onClick={() => !isSelf && onToggleUserStatus(u.id)}
-                            className={`flex items-center gap-1 font-semibold text-micro uppercase cursor-pointer ${
-                              u.estado === 'activo' ? 'text-success-600' : 'text-neutral-400'
+                            disabled={isSelf}
+                            aria-label={u.estado === 'activo' ? `Desactivar la cuenta de ${u.nombre}` : `Activar la cuenta de ${u.nombre}`}
+                            onClick={() => {
+                              if (u.estado === 'activo' && !confirm(`¿Desactivar la cuenta de ${u.nombre} ${u.apellido}? No podrá usar la plataforma hasta que la actives de nuevo.`)) return;
+                              onToggleUserStatus(u.id);
+                            }}
+                            className={`flex items-center gap-1 font-semibold text-micro uppercase cursor-pointer disabled:cursor-default ${
+                              u.estado === 'activo' ? 'text-success-700' : 'text-neutral-400'
                             }`}
                           >
                             <span>{u.estado}</span>
@@ -1651,12 +1662,12 @@ export default function AdminView({
                             u.rol === 'recepcionista' ? 'bg-info-50 text-info-700 border border-info-100' :
                             'bg-success-50 text-success-700 border border-success-100'
                           }`}>
-                            {u.rol}
+                            {ROL[u.rol]}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-left">
                           {u.rol === 'super_admin' ? (
-                            <span className="text-micro text-neutral-400 italic">Todos / Global</span>
+                            <span className="text-micro text-neutral-400 italic">Todos</span>
                           ) : !isSuper ? (
                             <div className="flex flex-wrap gap-1">
                               {hotels.filter(h => h.id === u.hotelId || (u.hotelIds && u.hotelIds.includes(h.id))).map(h => (
@@ -1785,9 +1796,9 @@ export default function AdminView({
                               onChange={(e) => onUpdateUserRole(u.id, e.target.value as UserRole)}
                               className="bg-white border border-neutral-200 rounded-lg text-micro font-semibold py-1 px-1.5 focus:outline-none cursor-pointer disabled:bg-neutral-100 disabled:cursor-not-allowed"
                             >
-                              {isSuper && <option value="super_admin">Super Admin</option>}
-                              <option value="hotel_admin">Hotel Admin</option>
-                              <option value="recepcionista">Recepcionista</option>
+                              {isSuper && <option value="super_admin">Superadministrador</option>}
+                              <option value="hotel_admin">Administrador</option>
+                              <option value="recepcionista">Recepción</option>
                               <option value="cliente">Cliente</option>
                             </SelectPicker>
 
@@ -1832,11 +1843,11 @@ export default function AdminView({
                         <div className="space-y-2">
                           <div className="flex justify-between items-start gap-2">
                             <div>
-                              <span className="text-micro font-bold text-teal-800 bg-teal-50 border border-teal-100 px-1.5 py-0.5 rounded-lg uppercase tracking-wider font-mono">
+                              <span className="text-micro font-bold text-teal-800 bg-teal-50 border border-teal-100 px-1.5 py-0.5 rounded-lg">
                                 {hotel?.nombre || 'Hotel'}
                               </span>
                               <h5 className="font-semibold text-neutral-800 text-xs mt-1.5 leading-none">{rev.source === 'club' ? 'Roomia Club' : rev.userName || 'Cliente'}</h5>
-                              <span className="text-micro text-neutral-400 font-mono italic">{rev.fecha}</span>
+                              <span className="text-micro text-neutral-400 font-mono italic">{fechaCorta(rev.fecha)}</span>
                             </div>
 
                             <div className="flex gap-0.5 shrink-0">
@@ -1872,18 +1883,18 @@ export default function AdminView({
                 <p className="mt-1 text-sm text-neutral-500">Inicios de sesión, cambios y check-ins registrados en la plataforma.</p>
               </div>
 
-              <div className="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm max-h-96 overflow-y-auto space-y-3 font-mono text-xs mt-4">
+              <div className="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm max-h-[32rem] overflow-y-auto space-y-3 text-xs mt-4">
                 {allowedLogs.map((log: any) => (
                   <div key={log.id} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 flex flex-col sm:flex-row justify-between sm:items-center gap-2">
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-micro text-neutral-400">{new Date(log.timestamp).toLocaleTimeString()}</span>
+                        <span className="text-micro text-neutral-400">{fechaHora(log.timestamp)}</span>
                         <span className="text-micro uppercase font-bold text-teal-700 ">{log.action}</span>
-                        <span className="text-micro bg-white border border-neutral-200 rounded-lg px-1 text-neutral-500 ">{log.role}</span>
+                        <span className="text-micro bg-white border border-neutral-200 rounded-lg px-1 text-neutral-500 ">{ROL[log.role as UserRole] || log.role}</span>
                       </div>
                       <p className="text-xs text-neutral-700 mt-1 ">{log.detalles}</p>
                     </div>
-                    <span className="text-micro text-neutral-500 font-bold self-start sm:self-center">Operado por {log.user}</span>
+                    <span className="text-micro text-neutral-500 font-bold self-start sm:self-center">{log.user}</span>
                   </div>
                 ))}
               </div>
@@ -1898,8 +1909,7 @@ export default function AdminView({
           <RentalRequests/>
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="min-w-0">
-              <h4 className="text-lg font-bold leading-tight text-brand-navy1">Reservas</h4>
-              <p className="mt-1 text-sm text-neutral-500">
+              <p className="text-sm text-neutral-500">
                 {isSuper
                   ? 'Todas las reservas: activas, canceladas y ocultas por los huéspedes.'
                   : 'Reservas de tu establecimiento.'}
@@ -1924,42 +1934,42 @@ export default function AdminView({
           {/* RESERVATIONS FILTERS BAR */}
           <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="text-micro font-semibold text-neutral-500 block mb-1">Buscar por Huésped o Código:</label>
+              <label className="text-micro font-semibold text-neutral-500 block mb-1">Buscar</label>
               <input
                 type="text"
                 value={searchResQuery}
                 onChange={(e) => setSearchResQuery(e.target.value)}
-                placeholder="Nombre, email, documento o ID reserva..."
+                placeholder="Huésped, correo, documento o código"
                 className="w-full text-xs border border-neutral-200 p-2.5 rounded-lg focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="text-micro font-semibold text-neutral-500 block mb-1">Filtrar por Estado:</label>
+              <label className="text-micro font-semibold text-neutral-500 block mb-1">Estado</label>
               <SelectPicker label="Filtrar por Estado"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full text-xs border border-neutral-200 p-2.5 rounded-lg bg-white focus:outline-none cursor-pointer"
               >
-                <option value="todos">Todos los Estados</option>
-                <option value="pendiente">Pendiente</option>
+                <option value="todos">Todos los estados</option>
+                <option value="pendiente">Pendiente de pago</option>
                 <option value="confirmada">Confirmada</option>
-                <option value="ocupada">Ocupada</option>
+                <option value="ocupada">En estadía</option>
                 <option value="finalizada">Finalizada</option>
                 <option value="cancelada">Cancelada</option>
-                <option value="eliminadas">Eliminadas del Historial por Cliente</option>
+                <option value="eliminadas">Ocultas por el huésped</option>
               </SelectPicker>
             </div>
 
             {(isSuper || allowedHotels.length > 1) && (
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1 font-mono">Filtrar por Establecimiento:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Establecimiento</label>
                 <SelectPicker label="Filtrar por Establecimiento"
                   value={resHotelFilter}
                   onChange={(e) => setResHotelFilter(e.target.value)}
                   className="w-full text-xs border border-neutral-200 p-2.5 rounded-lg bg-white focus:outline-none cursor-pointer font-semibold text-neutral-700"
                 >
-                  <option value="todos">{isSuper ? 'Todos los Hoteles' : 'Todos mis Establecimientos'}</option>
+                  <option value="todos">{isSuper ? 'Todos los establecimientos' : 'Todos mis establecimientos'}</option>
                   {allowedHotels.map(h => (
                     <option key={h.id} value={h.id}>{h.nombre}</option>
                   ))}
@@ -1969,31 +1979,31 @@ export default function AdminView({
           </div>
 
           {/* TABLE OF RESERVATIONS */}
-          <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
+          <div id="reservas-listado" className="scroll-mt-24 bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-sm">
             <div className="flex items-center gap-2 px-4 py-2.5 bg-teal-50/60 border-b border-teal-100 text-micro text-teal-900">
               <span className="w-5 h-5 shrink-0 rounded-lg bg-teal-600 text-white flex items-center justify-center">
                 <Download className="w-3 h-3" />
               </span>
-              <span>Haz clic en el <strong>ID de la reserva</strong> para ver, descargar o imprimir su prefactura.</span>
+              <span>Toca el <strong>código de la reserva</strong> para ver, descargar o imprimir su prefactura.</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-neutral-50 border-b border-neutral-100 text-neutral-500 font-bold uppercase text-micro">
-                    <th className="p-4">ID Reserva</th>
-                    <th className="p-4">Huésped / Datos</th>
-                    <th className="p-4">Establecimiento & Suite</th>
-                    <th className="p-4">Periodo de Estancia</th>
+                    <th className="p-4">Código</th>
+                    <th className="p-4">Huésped</th>
+                    <th className="p-4">Habitación</th>
+                    <th className="p-4">Estadía y pago</th>
                     <th className="p-4">Estado</th>
-                    <th className="p-4">Historial de Cliente</th>
-                    <th className="p-4 text-right">Controles</th>
+                    <th className="p-4">Visibilidad</th>
+                    <th className="p-4 text-right" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {paginatedReservations.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="p-10 text-center text-neutral-400">
-                        No se encontraron registros de reservación coincidentes con los filtros seleccionados.
+                        No hay reservas con estos filtros.
                       </td>
                     </tr>
                   ) : (
@@ -2022,37 +2032,37 @@ export default function AdminView({
                             <span className="font-semibold text-neutral-900 block">
                               {guest ? `${guest.nombre} ${guest.apellido}` : 'Huésped Registrado'}
                             </span>
-                            <span className="text-micro text-neutral-400 block font-mono">Email: {guest?.email || 'N/D'}</span>
-                            <span className="text-micro text-neutral-400 block font-mono">Doc: {guest?.documento || 'N/D'}</span>
+                            <span className="text-micro text-neutral-400 block ">{guest?.email || 'Sin correo'}</span>
+                            <span className="text-micro text-neutral-400 block ">Doc. {guest?.documento || 'sin registrar'}</span>
                           </td>
                           <td className="p-4 space-y-0.5">
                             <span className="font-semibold text-neutral-800 block">{hotelInfo?.nombre || 'Establecimiento Roomia'}</span>
-                            <span className="text-micro text-teal-700 font-medium block">Suite N° {roomInfo?.numero || 'S/N'} ({roomInfo?.nombre})</span>
+                            <span className="text-micro text-teal-700 font-medium block">{roomInfo ? `N.º ${roomInfo.numero} · ${roomInfo.nombre}` : 'Inmueble completo'}</span>
                           </td>
                           <td className="p-4 space-y-0.5">
-                            <span className="block font-medium text-neutral-700">{res.fechaEntrada} ➜ {res.fechaSalida}</span>
-                            <span className="block text-micro font-mono font-bold text-neutral-500 flex flex-col">
-                              <span>Monto Total: ${res.total?.toFixed(2) || '0.00'} USD</span>
+                            <span className="block font-medium text-neutral-700">{periodoCorto(res.fechaEntrada, res.fechaSalida)}</span>
+                            <span className="block text-micro font-semibold text-neutral-500 flex flex-col">
+                              <span>Total: ${res.total?.toFixed(2) || '0.00'} USD</span>
                               {res.montoPagado !== undefined && res.montoPagado > 0 && (
                                 <span className="text-success-700 text-micro">Abonado: ${res.montoPagado.toFixed(2)} USD</span>
                               )}
                               {res.montoPendiente !== undefined && res.montoPendiente > 0 && (
                                 <span className="text-danger-600 text-micro">Pendiente: ${res.montoPendiente.toFixed(2)} USD</span>
                               )}
-                              {res.checkedInAt && <span className="text-success-700 text-micro">Check-In: {res.checkedInAt}</span>}
-                              {res.checkedOutAt && <span className="text-neutral-500 text-micro">Check-Out: {res.checkedOutAt}</span>}
+                              {res.checkedInAt && <span className="text-success-700 text-micro">Entrada: {fechaHora(res.checkedInAt)}</span>}
+                              {res.checkedOutAt && <span className="text-neutral-500 text-micro">Salida: {fechaHora(res.checkedOutAt)}</span>}
                             </span>
                           </td>
                           <td className="p-4">
                             <div className="space-y-1">
-                              <span className={`px-2.5 py-0.5 rounded-full text-micro font-black uppercase inline-block border ${
+                              <span className={`px-2.5 py-0.5 rounded-full text-micro font-bold inline-block border ${
                                 res.estado === 'confirmada' ? 'bg-success-50 text-success-700 border-success-100' :
-                                res.estado === 'pendiente' ? 'bg-warning-50 text-warning-600 border-warning-100' :
+                                res.estado === 'pendiente' ? 'bg-warning-50 text-warning-700 border-warning-100' :
                                 res.estado === 'ocupada' ? 'bg-info-50 text-info-700 border-info-100' :
                                 res.estado === 'finalizada' ? 'bg-neutral-100 text-neutral-600 border-neutral-200' :
                                 'bg-danger-50 text-danger-700 border-danger-100'
                               }`}>
-                                {res.estado}
+                                {ESTADO_RESERVA[res.estado]}
                               </span>
                               {res.modificadoPor && (
                                 <span className="block text-micro text-warning-700 font-medium truncate max-w-[150px]">
@@ -2064,11 +2074,11 @@ export default function AdminView({
                           <td className="p-4">
                             {res.eliminadaPorCliente ? (
                               <span className="inline-flex items-center gap-1 bg-danger-100 text-danger-700 border border-danger-200 px-2 py-0.5 rounded-full text-micro font-bold">
-                                Ocultada (Filtro Historial Guest)
+                                Oculta por el huésped
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 bg-neutral-100 text-neutral-600 border border-neutral-200 px-2 py-0.5 rounded-full text-micro font-bold">
-                                Visible para Huésped
+                                Visible para el huésped
                               </span>
                             )}
                           </td>
@@ -2082,7 +2092,7 @@ export default function AdminView({
                               }}
                               variant="primary" size="sm" className="inline-block"
                             >
-                              Cambiar Estado
+                              Cambiar estado
                             </Button>
                           </td>
                         </tr>
@@ -2091,6 +2101,9 @@ export default function AdminView({
                   )}
                 </tbody>
               </table>
+            </div>
+            <div className="px-4 pb-4">
+              <Pager page={paginaReservas} pageSize={RESERVAS_POR_PAGINA} total={reservasFiltradas.length} onChange={setReservasPage} scrollToId="reservas-listado" noun="reservas" />
             </div>
           </div>
         </div>
@@ -2103,8 +2116,7 @@ export default function AdminView({
           {/* Header Info */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="min-w-0">
-              <h4 className="text-lg font-bold leading-tight text-brand-navy1">Reembolsos y cancelaciones</h4>
-              <p className="mt-1 text-sm text-neutral-500">
+              <p className="text-sm text-neutral-500">
                 Los reembolsos por noches dependen de la anticipación y las políticas del alojamiento. Los arriendos mensuales se resuelven por acuerdo con el propietario.
               </p>
             </div>
@@ -2114,28 +2126,28 @@ export default function AdminView({
           <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-4">
             <div className="flex items-center gap-2 border-b border-neutral-100 pb-2">
               <Percent className="w-4 h-4 text-teal-600" />
-              <h5 className="font-bold text-neutral-800 text-xs">Políticas de Cancelación Establecidas</h5>
+              <h5 className="font-bold text-neutral-800 text-xs">Cuánto se devuelve según la anticipación</h5>
             </div>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-micro">
               <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100">
-                <span className="font-bold text-success-700 block">🟢 &gt;= 15 días de anticipación:</span>
-                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">100%</strong> de lo abonado. Cancelación temprana sin costo administrativo.</span>
+                <span className="font-bold text-success-700 block">15 días o más</span>
+                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">100%</strong> de lo abonado, sin costo.</span>
               </div>
               
               <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100">
-                <span className="font-bold text-info-700 block">🔵 7 a 14 días de anticipación:</span>
-                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">50%</strong> de lo abonado. Retención por bloqueo de habitación.</span>
+                <span className="font-bold text-info-700 block">De 7 a 14 días</span>
+                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">50%</strong> de lo abonado.</span>
               </div>
 
               <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100">
-                <span className="font-bold text-warning-700 block">🟡 3 a 6 días de anticipación:</span>
-                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">20%</strong> de lo abonado. Penalidad moderada por cancelación corta.</span>
+                <span className="font-bold text-warning-700 block">De 3 a 6 días</span>
+                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">20%</strong> de lo abonado.</span>
               </div>
 
               <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100">
-                <span className="font-bold text-danger-700 block">🔴 Menos de 3 días / No-Show:</span>
-                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">0%</strong>. No aplica devolución de dinero por cancelación tardía.</span>
+                <span className="font-bold text-danger-700 block">Menos de 3 días o no se presenta</span>
+                <span className="text-neutral-500 text-micro">Reembolso del <strong className="text-neutral-800 font-bold">0%</strong>, por cancelación tardía.</span>
               </div>
             </div>
 
@@ -2158,7 +2170,7 @@ export default function AdminView({
           {/* FILTER BAR & LIST */}
           <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden space-y-4 p-5">
             <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-              <h5 className="text-sm font-bold text-brand-navy1">Reservaciones registradas</h5>
+              <h5 className="text-sm font-bold text-brand-navy1">Cancelaciones con reembolso</h5>
               
               <div className="flex flex-wrap items-center gap-3">
                 {/* Search input */}
@@ -2202,14 +2214,14 @@ export default function AdminView({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-neutral-50 text-micro font-bold text-neutral-500 uppercase border-b border-neutral-100">
-                    <th className="p-3">Código / Huésped</th>
+                    <th className="p-3">Código y huésped</th>
                     <th className="p-3">Establecimiento</th>
-                    <th className="p-3">Fecha Reserva</th>
-                    <th className="p-3">Estado Actual</th>
-                    <th className="p-3">Monto Total</th>
-                    <th className="p-3 text-center">Días de Anticipación</th>
-                    <th className="p-3">Diagnóstico Reembolso</th>
-                    <th className="p-3 text-right">Acciones</th>
+                    <th className="p-3">Estadía</th>
+                    <th className="p-3">Estado</th>
+                    <th className="p-3">Total</th>
+                    <th className="p-3 text-center">Anticipación</th>
+                    <th className="p-3">Reembolso</th>
+                    <th className="p-3 text-right" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -2219,8 +2231,8 @@ export default function AdminView({
                     if (filtered.length === 0) {
                       return (
                         <tr>
-                          <td colSpan={8} className="p-8 text-center text-neutral-400 text-xs italic">
-                            No se encontraron reservaciones canceladas con reembolsos pendientes por procesar.
+                          <td colSpan={8} className="p-8 text-center text-neutral-500 text-xs">
+                            No hay reembolsos por procesar.
                           </td>
                         </tr>
                       );
@@ -2245,11 +2257,11 @@ export default function AdminView({
                           </td>
                           <td className="p-3">
                             <span className="font-semibold text-neutral-700 block">{hotel?.nombre || 'Desconocido'}</span>
-                            <span className="text-neutral-400 text-micro">Hab N° {roomObj?.numero || 'S/N'}</span>
+                            <span className="text-neutral-400 text-micro">Habitación {roomObj?.numero || 'sin número'}</span>
                           </td>
                           <td className="p-3 whitespace-nowrap">
-                            <span className="font-semibold block">{res.fechaEntrada}</span>
-                            <span className="text-micro text-neutral-400">al {res.fechaSalida}</span>
+                            <span className="font-semibold block">{fechaCorta(res.fechaEntrada)}</span>
+                            <span className="text-micro text-neutral-400">al {fechaCorta(res.fechaSalida)}</span>
                           </td>
                           <td className="p-3">
                             <span className="px-2 py-0.5 text-micro bg-danger-50 text-danger-700 border border-danger-200 rounded-lg font-bold uppercase">Cancelada</span>
@@ -2261,7 +2273,7 @@ export default function AdminView({
                             )}
                           </td>
                           <td className="p-3 text-center">
-                            <span className={`font-mono font-bold text-xs ${daysAnticipacion < 3 ? 'text-danger-600' : daysAnticipacion < 15 ? 'text-warning-600' : 'text-success-600'}`}>
+                            <span className={`font-mono font-bold text-xs ${daysAnticipacion < 3 ? 'text-danger-600' : daysAnticipacion < 15 ? 'text-warning-600' : 'text-success-700'}`}>
                               {daysAnticipacion} {daysAnticipacion === 1 ? 'día' : 'días'}
                             </span>
                           </td>
@@ -2276,7 +2288,7 @@ export default function AdminView({
                           </td>
                           <td className="p-3 text-right whitespace-nowrap">
                             {(res.mensajeCambio || '').includes('REEMBOLSO_PAGADO') ? (
-                              <span className="px-2.5 py-1 text-micro bg-success-100 text-success-800 border border-success-200 rounded-lg font-bold">✓ DEVUELTO AL HUÉSPED</span>
+                              <span className="px-2.5 py-1 text-micro bg-success-100 text-success-800 border border-success-200 rounded-lg font-bold">Devuelto al huésped</span>
                             ) : (
                               <Button
                                 type="button"
@@ -2296,7 +2308,7 @@ export default function AdminView({
                                 }}
                                 variant="primary" size="sm"
                               >
-                                Pagar Reembolso
+                                Registrar reembolso
                               </Button>
                             )}
                           </td>
@@ -2318,8 +2330,7 @@ export default function AdminView({
           {/* Header of incidents tab */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h4 className="text-lg font-bold leading-tight text-brand-navy1">Incidencias</h4>
-              <p className="mt-1 text-sm text-neutral-500">Reporta y sigue los arreglos y novedades de cada habitación.</p>
+              <p className="text-sm text-neutral-500">Reporta y sigue los arreglos y novedades de cada habitación.</p>
             </div>
             <div className="w-full sm:w-72 min-w-0">
               <SelectPicker label="Establecimiento" showLabel className="w-full"
@@ -2343,13 +2354,13 @@ export default function AdminView({
             <div className="lg:col-span-2 space-y-4">
               <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-4">
                 <h5 className="font-bold text-neutral-800 text-xs uppercase tracking-wider flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 bg-teal-500 rounded-full animate-ping"></span>
-                  Reportar Nueva Novedad / Avería
+                  <Wrench className="w-4 h-4 text-teal-600" />
+                  Reportar una incidencia
                 </h5>
                 <p className="text-xs text-neutral-500 leading-relaxed">
                   {incidentFilterProperty
-                    ? 'Registre un daño técnico o avería de la propiedad. Quedará en la bitácora de incidencias del establecimiento.'
-                    : <>Registre un daño técnico o avería operativa. En habitaciones de hotel, esto transicionará automáticamente el aposento a estado de <strong className="text-neutral-800 font-bold">Mantenimiento</strong> en los tableros del staff.</>}
+                    ? 'Cuenta qué pasó en la propiedad. Quedará en el historial del establecimiento.'
+                    : 'Cuenta qué hay que arreglar. La habitación pasará a mantenimiento y no recibirá reservas hasta que la liberes.'}
                 </p>
 
                 <div className="space-y-4 pt-2">
@@ -2371,7 +2382,7 @@ export default function AdminView({
                   ) : (
                   <div>
                     <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                      {incidentHotelFilter === 'todos' ? 'Habitación o Propiedad Afectada:' : 'Seleccionar Habitación Afectada:'}
+                      {incidentHotelFilter === 'todos' ? 'Habitación o propiedad' : 'Habitación'}
                     </label>
                     <SelectPicker label="Habitación o propiedad afectada"
                       value={incidentRoomId}
@@ -2401,12 +2412,12 @@ export default function AdminView({
                   )}
 
                   <div>
-                    <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1.5">Descripción Detallada del Incidente:</label>
+                    <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1.5">¿Qué pasó?</label>
                     <textarea
                       rows={5}
                       value={incidentDesc}
                       onChange={(e) => setIncidentDesc(e.target.value)}
-                      placeholder="Especifique el daño técnico. Ej: Fuga de agua en el baño principal, aire acondicionado inoperativo, cerradura electrónica descargada..."
+                      placeholder="Ej.: fuga de agua en el baño, el aire acondicionado no enciende…"
                       className="w-full text-xs border border-neutral-200 p-3 rounded-lg focus:outline-none focus:ring-1 focus:ring-neutral-900 placeholder-neutral-400 bg-white text-neutral-800 shadow-sm"
                     ></textarea>
                   </div>
@@ -2444,7 +2455,7 @@ export default function AdminView({
                     }}
                     variant="primary" size="md" className="w-full"
                   >
-                    Registrar en Bitácora de Mantenimiento
+                    Reportar incidencia
                   </Button>
                 </div>
               </div>
@@ -2452,14 +2463,14 @@ export default function AdminView({
 
             {/* Columna Derecha: Historial/Bitácora de Incidencias (3/5 size) */}
             <div className="lg:col-span-3 space-y-4">
-              <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-4 flex flex-col min-h-[450px]">
+              <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-4 flex flex-col lg:min-h-[450px]">
                 <div className="flex justify-between items-center pb-2 border-b border-neutral-100">
                   <h5 className="font-bold text-neutral-800 text-xs uppercase tracking-wider flex items-center gap-2">
                     <ClipboardList className="w-4 h-4 text-brand-navy1" />
-                    <span>Bitácora Histórica de Incidencias</span>
+                    <span>Historial</span>
                   </h5>
-                  <span className="text-micro font-mono text-neutral-400 font-bold bg-neutral-100 px-2 py-0.5 rounded-lg">
-                    Total en Historial: {allowedLogs.filter(log => {
+                  <span className="text-micro text-neutral-600 font-bold bg-neutral-100 px-2 py-0.5 rounded-lg">
+                    {allowedLogs.filter(log => {
                       const detailsLower = (log.detalles || '').toLowerCase();
                       const actionLower = (log.action || '').toLowerCase();
                       const isIncident = actionLower.includes('incidencia') || detailsLower.includes('incidencia') || (detailsLower.includes('mantenimiento') && detailsLower.includes('habitación'));
@@ -2633,8 +2644,8 @@ export default function AdminView({
         bodyClassName="p-0"
         header={
           <div className="flex justify-between items-center gap-3 px-6 py-4">
-              <h4 className="font-semibold text-neutral-800">Administrar Establecimiento / Propiedad</h4>
-              <Button onClick={() => setShowHotelModal(false)} variant="icon">
+              <h4 className="font-semibold text-neutral-800">Datos del establecimiento</h4>
+              <Button onClick={() => setShowHotelModal(false)}  variant="icon" aria-label="Cerrar">
                 <X className="w-5 h-5" />
               </Button>
             </div>
@@ -2645,7 +2656,7 @@ export default function AdminView({
             <div className="grid grid-cols-2 gap-3">
               <StepPanel step={1} current={hotelStepper.step}>
               <div className="col-span-2">
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Tipo de Establecimiento:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Tipo de establecimiento</label>
                 <SelectPicker label="Tipo de Establecimiento"
                   value="hotel"
                   disabled
@@ -2833,7 +2844,7 @@ export default function AdminView({
                       </div>
                     </div>
                      <div>
-                      <label className="text-micro font-semibold text-neutral-500 block mb-1">Documento de Identidad (Cédula de Identidad, DNI o Pasaporte):</label>
+                      <label className="text-micro font-semibold text-neutral-500 block mb-1">Cédula o pasaporte</label>
                       <input
                         type="text"
                         placeholder="Ej: CI-093849120"
@@ -2853,7 +2864,7 @@ export default function AdminView({
               )}
 
               <div className="col-span-2">
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Nombre Comercial de la Propiedad:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Nombre del establecimiento</label>
                 <input
                   type="text" required
                   value={editingHotel.nombre}
@@ -2864,7 +2875,7 @@ export default function AdminView({
               </div>
 
               <div className="col-span-2">
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Descripción Pública:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Descripción</label>
                 <textarea
                   required
                   value={editingHotel.descripcion}
@@ -2875,7 +2886,7 @@ export default function AdminView({
               </div>
 
               <div className="col-span-2 space-y-1">
-                <label className="text-micro font-semibold text-neutral-500 block">Ubicación Geográfica en Ecuador:</label>
+                <label className="text-micro font-semibold text-neutral-500 block">Ubicación en Ecuador</label>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-teal-50/60 p-3 rounded-xl border border-teal-100">
                   <div>
                     <label className="text-micro font-bold text-teal-800 block mb-1">Provincia:</label>
@@ -2950,7 +2961,7 @@ export default function AdminView({
               </div>
 
               <div className="col-span-2 space-y-1">
-                <label className="text-micro font-semibold text-neutral-500 block">Ubicación Física (Dirección Exacta):</label>
+                <label className="text-micro font-semibold text-neutral-500 block">Dirección exacta</label>
                 <input
                   type="text" required
                   value={editingHotel.ubicacion}
@@ -3015,7 +3026,7 @@ export default function AdminView({
               </div>
 
               <div className="col-span-2">
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Estado de Operación:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Estado</label>
                 <SelectPicker label="Estado de Operación"
                   value={editingHotel.estado}
                   onChange={(e) => setEditingHotel({ ...editingHotel, estado: e.target.value as 'activo' | 'inactivo' })}
@@ -3219,7 +3230,7 @@ export default function AdminView({
             <div className="col-span-2 space-y-3 bg-neutral-50 p-4 rounded-xl border border-neutral-200 mt-2 text-xs">
               <div className="flex justify-between items-center pb-2 border-b border-neutral-200">
                 <span className="text-micro font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-success-600" /> Servicios Generales Incluidos (Gratis)
+                  <Check className="w-3.5 h-3.5 text-success-700" /> Servicios Generales Incluidos (Gratis)
                 </span>
                 <span className="text-micro text-neutral-400 font-medium">Servicios estándar incluidos en cualquier estadía</span>
               </div>
@@ -3488,8 +3499,8 @@ export default function AdminView({
                   </div>
 
                   <div className="col-span-2">
-                    <label className="text-micro text-neutral-400 block mb-0.5 font-bold uppercase">Frecuencia / Modalidad de Cobro</label>
-                    <SelectPicker label="Frecuencia / Modalidad de Cobro"
+                    <label className="text-micro text-neutral-400 block mb-0.5 font-bold uppercase">Cómo se cobra</label>
+                    <SelectPicker label="Cómo se cobra"
                       value={newServiceForm.tipoCobro || 'por_estadia'}
                       onChange={(e) => setNewServiceForm({ ...newServiceForm, tipoCobro: e.target.value as 'por_estadia' | 'por_dia' })}
                       className="w-full text-xs border border-neutral-200 p-1.5 rounded-lg focus:outline-none bg-white cursor-pointer"
@@ -3702,11 +3713,11 @@ export default function AdminView({
         bodyClassName="p-0"
         header={
           <div className="flex justify-between items-center gap-3 px-6 py-4">
-              <h4 className="font-semibold text-neutral-800">Administrar Propiedad (Casa / Departamento)</h4>
+              <h4 className="font-semibold text-neutral-800">Datos de la propiedad</h4>
               <Button 
                 type="button"
                 onClick={() => setShowPropertyModal(false)} 
-                variant="icon"
+                 variant="icon" aria-label="Cerrar"
               >
                 <X className="w-5 h-5" />
               </Button>
@@ -3735,7 +3746,7 @@ export default function AdminView({
               </div>
 
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Finalidad Comercial:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Finalidad:</label>
                 <SelectPicker label="Finalidad Comercial"
                   value={editingProperty.finalidad || 'alquiler'}
                   onChange={(e) => setEditingProperty({
@@ -3753,7 +3764,7 @@ export default function AdminView({
             {/* DATOS BASICOS */}
             <div className="space-y-3">
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Nombre Comercial de la Propiedad:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Nombre del establecimiento</label>
                 <input
                   type="text"
                   required
@@ -3765,7 +3776,7 @@ export default function AdminView({
               </div>
 
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Descripción Detallada:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Descripción</label>
                 <textarea
                   required
                   placeholder="Describa la propiedad, distribución, comodidades y cercanía..."
@@ -4066,7 +4077,7 @@ export default function AdminView({
             {/* GEOLOCALIZACION */}
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="text-micro font-semibold text-neutral-500 block">Ubicación Geográfica en Ecuador:</label>
+                <label className="text-micro font-semibold text-neutral-500 block">Ubicación en Ecuador</label>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-teal-50/60 p-3 rounded-xl border border-teal-100">
                   <div>
                     <label className="text-micro font-bold text-teal-800 block mb-1">Provincia:</label>
@@ -4141,7 +4152,7 @@ export default function AdminView({
               </div>
 
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Dirección Exacta (Ubicación):</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Dirección exacta</label>
                 <input
                   type="text"
                   required
@@ -4696,8 +4707,8 @@ export default function AdminView({
                     </div>
 
                     <div className="col-span-2">
-                      <label className="text-micro text-neutral-400 block mb-0.5 font-bold uppercase">Frecuencia / Modalidad de Cobro</label>
-                      <SelectPicker label="Frecuencia / Modalidad de Cobro"
+                      <label className="text-micro text-neutral-400 block mb-0.5 font-bold uppercase">Cómo se cobra</label>
+                      <SelectPicker label="Cómo se cobra"
                         value={newServiceForm.tipoCobro || 'por_estadia'}
                         onChange={(e) => setNewServiceForm({ ...newServiceForm, tipoCobro: e.target.value as 'por_estadia' | 'por_dia' })}
                         className="w-full text-xs border border-neutral-200 p-1.5 rounded-lg focus:outline-none bg-white cursor-pointer"
@@ -4790,8 +4801,8 @@ export default function AdminView({
         bodyClassName="p-0"
         header={
           <div className="flex justify-between items-center gap-3 px-6 py-4">
-              <h4 className="font-semibold text-neutral-800">Administrar Habitación</h4>
-              <Button onClick={() => setShowRoomModal(false)} variant="icon">
+              <h4 className="font-semibold text-neutral-800">Datos de la habitación</h4>
+              <Button onClick={() => setShowRoomModal(false)}  variant="icon" aria-label="Cerrar">
                 <X className="w-5 h-5" />
               </Button>
             </div>
@@ -4803,7 +4814,7 @@ export default function AdminView({
               
             <StepPanel step={1} current={roomStepper.step}>
               <div className="col-span-2">
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Hotel Destinatario:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Hotel</label>
                 <SelectPicker label="Hotel Destinatario"
                   disabled={!(isSuper || activeUser.rol === 'hotel_admin') || allowedHotels.length <= 1}
                   value={editingRoom.hotelId}
@@ -4822,7 +4833,7 @@ export default function AdminView({
               </div>
 
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Número de Suite / Cuarto:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Número de habitación</label>
                 <input
                   type="text" required
                   value={editingRoom.numero}
@@ -4833,7 +4844,7 @@ export default function AdminView({
               </div>
 
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Nivel Estructural (Tipo):</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Tipo</label>
                 <SelectPicker label="Nivel Estructural (Tipo)"
                   value={editingRoom.tipo}
                   onChange={(e) => setEditingRoom({ ...editingRoom, tipo: e.target.value as any })}
@@ -4859,7 +4870,7 @@ export default function AdminView({
               </div>
 
               <div className="col-span-2">
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Descripción del Cuarto:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Descripción</label>
                 <textarea
                   required
                   value={editingRoom.descripcion}
@@ -4901,7 +4912,7 @@ export default function AdminView({
               </div>
 
               <div>
-                <label className="text-micro font-semibold text-neutral-500 block mb-1">Estado Operativo Inicial:</label>
+                <label className="text-micro font-semibold text-neutral-500 block mb-1">Estado</label>
                 <SelectPicker label="Estado Operativo Inicial"
                   value={editingRoom.estado}
                   onChange={(e) => setEditingRoom({ ...editingRoom, estado: e.target.value as RoomStatus })}
@@ -5184,7 +5195,7 @@ export default function AdminView({
               {originalRoomStatus && editingRoom.estado !== originalRoomStatus && (
                 <div className="col-span-2 bg-warning-50 border border-warning-200 p-3 rounded-xl space-y-1.5 animate-fade-in text-xs">
                   <label className="text-micro font-bold text-warning-800 block">
-                    Detallada Justificación para Huésped con Reserva Activa:
+                    Mensaje para el huésped que tiene una reserva activa
                   </label>
                   <textarea
                     required
@@ -5215,10 +5226,10 @@ export default function AdminView({
         bodyClassName="p-6 space-y-4 text-xs"
         header={
           <div className="flex justify-between items-center gap-3 px-5 py-3">
-              <h4 className="font-bold text-neutral-800 text-xs">Modificar Estado de Reservación</h4>
+              <h4 className="font-bold text-neutral-800 text-xs">Cambiar el estado de la reserva</h4>
               <Button 
                 onClick={() => setShowResStatusModal(false)} 
-                variant="icon"
+                variant="icon" aria-label="Cerrar"
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -5227,20 +5238,20 @@ export default function AdminView({
       >
           <div className="space-y-4 text-xs">
             <div>
-              <span className="text-micro text-neutral-400 font-bold uppercase block font-mono">ID RESERVACIÓN:</span>
+              <span className="text-micro text-neutral-400 font-bold uppercase block font-mono">Reserva</span>
               <span className="text-xs font-mono font-extrabold text-neutral-800">{selectedResToEdit.id}</span>
             </div>
 
             <div>
-              <label className="text-micro font-bold text-neutral-500 block mb-1">Nuevo Estado Destinatario:</label>
+              <label className="text-micro font-bold text-neutral-500 block mb-1">Nuevo estado</label>
               <SelectPicker label="Nuevo Estado Destinatario"
                 value={newResStatus}
                 onChange={(e) => setNewResStatus(e.target.value as any)}
                 className="w-full text-xs border border-neutral-200 p-2.5 rounded-lg bg-white focus:outline-none cursor-pointer font-semibold"
               >
-                <option value="pendiente">Pendiente</option>
+                <option value="pendiente">Pendiente de pago</option>
                 <option value="confirmada">Confirmada</option>
-                <option value="ocupada">Ocupada</option>
+                <option value="ocupada">En estadía</option>
                 <option value="finalizada">Finalizada</option>
                 <option value="cancelada">Cancelada</option>
               </SelectPicker>
@@ -5248,12 +5259,12 @@ export default function AdminView({
 
             <div>
               <label className="text-micro font-bold text-neutral-500 block mb-1">
-                Mensaje explicativo de Justificación para el Cliente (Requerido):
+                Mensaje para el huésped (obligatorio)
               </label>
               <textarea
                 required
                 rows={3}
-                placeholder="Detalle de forma clara el motivo del cambio operativo. El huésped podrá visualizar este texto en tiempo real en su panel..."
+                placeholder="Explica el motivo del cambio. El huésped lo verá en su reserva."
                 value={statusChangeMessage}
                 onChange={(e) => setStatusChangeMessage(e.target.value)}
                 className="w-full text-xs border border-neutral-200 p-2.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-neutral-900"
@@ -5286,7 +5297,7 @@ export default function AdminView({
               disabled={!statusChangeMessage.trim()}
               variant="primary" size="md" className="w-1/2"
             >
-              Guardar Cambio
+              Guardar cambio
             </Button>
           </div>
         
@@ -5328,7 +5339,7 @@ export default function AdminView({
               label: 'Reembolso Completo (100%)',
               color: 'bg-success-50 text-success-800 border-success-200',
               applyRefund: true,
-              desc: '🟢 Reembolso del 100% de lo abonado. Cancelación temprana sin costo administrativo.'
+              desc: 'Reembolso del 100% de lo abonado. Cancelación temprana sin costo administrativo.'
             };
           } else if (days >= 7) {
             return {
@@ -5336,7 +5347,7 @@ export default function AdminView({
               label: 'Reembolso Parcial (50%)',
               color: 'bg-info-50 text-info-800 border-info-200',
               applyRefund: true,
-              desc: '🔵 Reembolso del 50% de lo abonado. Retención por bloqueo de habitación.'
+              desc: 'Reembolso del 50% de lo abonado. Retención por bloqueo de habitación.'
             };
           } else if (days >= 3) {
             return {
@@ -5344,7 +5355,7 @@ export default function AdminView({
               label: 'Reembolso Mínimo (20%)',
               color: 'bg-warning-50 text-warning-800 border-warning-200',
               applyRefund: true,
-              desc: '🟡 Reembolso del 20% de lo abonado. Penalidad moderada por cancelación corta.'
+              desc: 'Reembolso del 20% de lo abonado. Penalidad moderada por cancelación corta.'
             };
           } else {
             return {
@@ -5352,7 +5363,7 @@ export default function AdminView({
               label: 'Penalización Completa (0%)',
               color: 'bg-danger-50 text-danger-800 border-danger-200',
               applyRefund: true,
-              desc: '🔴 Reembolso del 0%. No aplica devolución de dinero por cancelación tardía (menos de 3 días).'
+              desc: 'Reembolso del 0%. No aplica devolución de dinero por cancelación tardía (menos de 3 días).'
             };
           }
         };
@@ -5370,10 +5381,10 @@ export default function AdminView({
         bodyClassName="p-6 space-y-4 text-xs"
         header={
           <div className="flex justify-between items-center gap-3 px-5 py-3">
-                <h4 className="font-bold text-neutral-800 text-xs">Procesar Cancelación & Reembolso</h4>
+                <h4 className="font-bold text-neutral-800 text-xs">Cancelar y calcular reembolso</h4>
                 <Button 
                   onClick={() => setShowRefundModal(false)} 
-                  variant="icon"
+                  variant="icon" aria-label="Cerrar"
                 >
                   <X className="w-4 h-4" />
                 </Button>
@@ -5389,7 +5400,7 @@ export default function AdminView({
               <div className="grid grid-cols-2 gap-2.5 bg-neutral-50 p-2.5 rounded-xl border border-neutral-100 text-micro">
                 <div>
                   <span className="text-neutral-400 block">Entrada:</span>
-                  <strong className="text-neutral-700 font-bold">{selectedResForRefund.fechaEntrada}</strong>
+                  <strong className="text-neutral-700 font-bold">{fechaCorta(selectedResForRefund.fechaEntrada)}</strong>
                 </div>
                 <div>
                   <span className="text-neutral-400 block">Monto Total Reserva:</span>
@@ -5437,7 +5448,7 @@ export default function AdminView({
 
               <div>
                 <label className="text-micro font-bold text-neutral-500 block mb-1">
-                  Nota o Justificación interna de cancelación (Requerido):
+                  Motivo de la cancelación (obligatorio)
                 </label>
                 <textarea
                   required
@@ -5506,7 +5517,7 @@ export default function AdminView({
               <div>
                 <h4 className="font-bold text-neutral-800 text-sm flex items-center gap-1.5 pt-1.5">
                   <TrendingUp className="w-4 h-4 text-teal-600" />
-                  Precios Variables por Fechas y Fines de Semana
+                  Precios especiales
                 </h4>
                 <p className="text-micro text-neutral-400">Habitación #{selectedRoomForVariations.numero} - {selectedRoomForVariations.nombre}</p>
               </div>
@@ -5515,7 +5526,7 @@ export default function AdminView({
                   setShowVariationsModal(false);
                   setSelectedRoomForVariations(null);
                 }} 
-                variant="icon"
+                variant="icon" aria-label="Cerrar"
               >
                 <X className="w-5 h-5" />
               </Button>
@@ -5526,8 +5537,8 @@ export default function AdminView({
             {/* RESUMEN PRECIO BASE */}
             <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-200 flex justify-between items-center">
               <div>
-                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider ">TARIFA ESTÁNDAR BASE</span>
-                <span className="text-xs text-neutral-600 italic">Precio base establecido por la administración de la suite</span>
+                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider ">Precio normal</span>
+                <span className="text-xs text-neutral-600 italic">Se cobra cuando no hay un precio especial</span>
               </div>
               <div className="text-right">
                 <span className="font-mono text-lg font-bold text-teal-800">${selectedRoomForVariations.precio} USD</span>
@@ -5537,11 +5548,11 @@ export default function AdminView({
 
             {/* LIST OF CURRENT VARIATIONS */}
             <div className="space-y-2.5">
-              <span className="text-xs font-bold text-neutral-700 block">Reglas de Variación de Tarifas Activas:</span>
+              <span className="text-xs font-bold text-neutral-700 block">Precios especiales activos</span>
               
               {roomPriceVariations.filter(v => v.roomId === selectedRoomForVariations.id).length === 0 ? (
                 <div className="bg-warning-50/50 rounded-xl p-4 text-center border border-dashed border-warning-200 text-neutral-500 text-micro italic">
-                  Sin tarifas variables configuradas. La habitación cobrará siempre la tarifa base estándar (${selectedRoomForVariations.precio} USD).
+                  Aún no hay precios especiales. Siempre se cobra el precio normal (${selectedRoomForVariations.precio} USD).
                 </div>
               ) : (
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -5557,7 +5568,7 @@ export default function AdminView({
                               </span>
                             ) : (
                               <span className="bg-info-50 text-info-700 border border-info-100 px-1.5 py-0.5 rounded-lg text-micro font-bold uppercase font-mono flex items-center gap-1">
-                                <span>{variation.fecha}</span>
+                                <span>{fechaCorta(variation.fecha)}</span>
                                 {variation.isAlways && (
                                   <span className="bg-teal-100 text-teal-800 px-1 py-0.2 rounded-full text-micro font-extrabold uppercase">Anual</span>
                                 )}
@@ -5589,12 +5600,12 @@ export default function AdminView({
             <div className="bg-neutral-50/70 p-4 rounded-xl border border-dashed border-neutral-200 space-y-3.5">
               <span className="text-xs font-bold text-neutral-800 flex items-center gap-1">
                 <Plus className="w-4 h-4 text-teal-600" />
-                Agregar Nueva Tarifa de Variación
+                Agregar un precio especial
               </span>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Tipo de Regla:</label>
+                  <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Cuándo se aplica</label>
                   <div className="flex gap-4">
                     <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-neutral-700">
                       <input
@@ -5604,7 +5615,7 @@ export default function AdminView({
                         onChange={() => setNewVarIsWeekend(false)}
                         className="accent-teal-600"
                       />
-                      <span>Fecha Específica (Holidays/Festivos)</span>
+                      <span>Fechas o feriados</span>
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-neutral-700">
                       <input
@@ -5620,7 +5631,7 @@ export default function AdminView({
                 </div>
 
                 <div>
-                  <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Precio Por Noche (USD):</label>
+                  <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Precio por noche (USD)</label>
                   <input
                     type="number"
                     min={1}
@@ -5634,7 +5645,7 @@ export default function AdminView({
                 {!newVarIsWeekend ? (
                   <div className="space-y-3">
                     <div>
-                      <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Añadir Fecha de la Regla:</label>
+                      <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Agregar fecha</label>
                       <input
                         type="date"
                         value={newVarDate}
@@ -5652,7 +5663,7 @@ export default function AdminView({
                   </div>
                 ) : (
                   <div>
-                    <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1 text-neutral-400">Fecha de Aplicación:</label>
+                    <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1 text-neutral-400">Fecha</label>
                     <input
                       type="text"
                       disabled
@@ -5665,8 +5676,8 @@ export default function AdminView({
                 {!newVarIsWeekend && (
                   <div className="col-span-2 flex items-center justify-between bg-teal-50/40 p-2.5 rounded-lg border border-teal-100">
                     <div className="space-y-0.5">
-                      <span className="text-micro font-bold text-teal-900 block ">Repetir Anualmente ("Siempre")</span>
-                      <span className="text-micro text-neutral-400 block font-medium">Si se marca, aplica todos los años para el mismo día y mes (ej. Navidad, Carnavales).</span>
+                      <span className="text-micro font-bold text-teal-900 block ">Repetir cada año</span>
+                      <span className="text-micro text-neutral-400 block font-medium">Se aplica el mismo día y mes todos los años, como Navidad.</span>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer select-none">
                       <input
@@ -5686,7 +5697,7 @@ export default function AdminView({
                 {!newVarIsWeekend && (
                   <div className="col-span-2 space-y-1 bg-neutral-100/45 p-2 rounded-lg border border-neutral-200/60">
                     <label className="text-micro font-extrabold text-neutral-500 uppercase tracking-wider block">
-                      Días Seleccionados ({newVarDates.length}):
+                      Días elegidos ({newVarDates.length}):
                     </label>
                     <div className="flex flex-wrap gap-1">
                       {newVarDates.length === 0 ? (
@@ -5710,7 +5721,7 @@ export default function AdminView({
                 )}
 
                 <div className="col-span-2">
-                  <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Motivo / Temporada Especial:</label>
+                  <label className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Motivo</label>
                   <input
                     type="text"
                     required
@@ -5775,7 +5786,7 @@ export default function AdminView({
                 }}
                 variant="primary" size="sm" className="w-full block"
               >
-                Establecer Precio Variable
+                Guardar precio especial
               </Button>
             </div>
 
@@ -5790,7 +5801,7 @@ export default function AdminView({
               }}
               variant="primary" size="md" className="w-full"
             >
-              Cerrar Panel de Tarifas
+              Cerrar
             </Button>
           </div>
 

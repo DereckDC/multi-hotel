@@ -22,14 +22,14 @@ export function TourismNetwork({ compact = false }: { compact?: boolean }) {
         <div>
           <Title>{compact ? 'Descubre Ecuador con Roomia Club' : 'Roomia Club conecta tu alojamiento con los negocios de tu ciudad'}</Title>
           <p>{compact
-            ? 'Nuestra red turística empieza en Santa Elena. Explora cafés, restaurantes y tours cerca de tu alojamiento, encuentra cupones y acumula puntos o sellos en los negocios participantes.'
+            ? 'Cafés, restaurantes y tours cerca de tu alojamiento, con cupones y puntos. Empezamos en Santa Elena.'
             : 'Desde Roomia PMS puedes premiar a tus huéspedes y ayudarles a descubrir la zona. Empezamos en Santa Elena con una red de alojamientos y comercios locales.'}</p>
         </div>
         <div className="ecoActions">
           <a className="ecoLink" href="https://club.roomiapms.site/?discover" target="_blank" rel="noopener noreferrer">
-            Explorar Roomia Discover <ArrowUpRight size={18} aria-hidden />
+            {compact ? 'Explorar Discover' : 'Explorar Roomia Discover'} <ArrowUpRight size={18} aria-hidden />
           </a>
-          {compact ? <a className="ecoContact" href="https://club.roomiapms.site/?club" target="_blank" rel="noopener noreferrer">Mis beneficios en Club</a>
+          {compact ? <a className="ecoContact" href="https://club.roomiapms.site/?club" target="_blank" rel="noopener noreferrer">Mis beneficios</a>
             : <a className="ecoContact" href="https://club.roomiapms.site/negocios" target="_blank" rel="noopener noreferrer">Roomia Club para negocios <ArrowUpRight size={16} aria-hidden /></a>}
         </div>
       </div>

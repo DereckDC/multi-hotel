@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { subscribeNotices, type Notice, type NoticeTone } from '../../utils/notify';
 
 const TONES: Record<NoticeTone, { Icon: typeof Info; bar: string; icon: string }> = {
-  success: { Icon: CheckCircle2, bar: 'bg-success-600', icon: 'text-success-600' },
+  success: { Icon: CheckCircle2, bar: 'bg-success-600', icon: 'text-success-700' },
   warning: { Icon: AlertTriangle, bar: 'bg-warning-600', icon: 'text-warning-600' },
   error: { Icon: XCircle, bar: 'bg-danger-600', icon: 'text-danger-600' },
   info: { Icon: Info, bar: 'bg-brand-cyan', icon: 'text-brand-cyan' }
@@ -35,7 +35,7 @@ export function ToastHost() {
 
   return (
     <div
-      className="pointer-events-none fixed bottom-4 left-3 right-3 z-toast flex flex-col gap-2.5 sm:bottom-6 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm print:hidden"
+      className="pointer-events-none fixed bottom-[calc(1rem+var(--alto-barra)+var(--safe-bottom))] left-3 right-3 z-toast flex flex-col gap-2.5 md:bottom-6 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm print:hidden"
       style={{ marginBottom: 'var(--safe-bottom)' }}
     >
       <AnimatePresence>

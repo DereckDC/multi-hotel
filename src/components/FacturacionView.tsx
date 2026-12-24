@@ -297,7 +297,7 @@ export default function FacturacionView({ activeUser, hotels }: { activeUser: Us
                 </Field>
               </div>
 
-              <button type="button" className="text-xs font-semibold text-brand-cyan underline" onClick={() => setAvanzado(v => !v)}>
+              <button type="button" className="text-xs font-semibold text-info-700 underline" onClick={() => setAvanzado(v => !v)}>
                 {avanzado ? 'Ocultar opciones avanzadas' : 'Opciones avanzadas'}
               </button>
               {avanzado && (
@@ -356,7 +356,7 @@ export default function FacturacionView({ activeUser, hotels }: { activeUser: Us
                 <ul className="space-y-1.5">
                   {checks.map(c => (
                     <li key={c.paso} className="flex items-start gap-2 text-sm">
-                      {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success-600" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-600" />}
+                      {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-600" />}
                       <span><strong className="text-neutral-800">{c.paso}:</strong> <span className="text-neutral-600">{c.detalle}</span></span>
                     </li>
                   ))}

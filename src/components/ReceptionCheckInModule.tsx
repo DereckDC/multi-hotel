@@ -1,3 +1,5 @@
+import { fechaCorta, periodoCorto } from '../utils/fechas';
+import { ESTADO_RESERVA } from '../utils/estados';
 import React, { useState } from 'react';
 import { Reservation, Room, User } from '../types';
 import { QrCode, Search, Camera, UserCheck, ShieldCheck, AlertTriangle, Check, ReceiptText } from 'lucide-react';
@@ -71,6 +73,11 @@ export default function ReceptionCheckInModule({
   setScannedResult
 }: ReceptionCheckInModuleProps) {
   const [showFactura, setShowFactura] = useState(false);
+  // La reserva abierta puede quedar fuera de la vista (en el teléfono la lista está más abajo)
+  const abiertaRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (scannedResult?.id) abiertaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [scannedResult?.id]);
   // Factura SRI: solo si el establecimiento tiene el módulo pagado y vigente
   const sriModulo = useSriModulo(activeUser);
   // Local filters for reservation history list
@@ -102,21 +109,20 @@ export default function ReceptionCheckInModule({
       <div className="lg:col-span-2 space-y-8">
         
         {/* QR SCANNER EMULATOR LAB */}
-        <div className="bg-neutral-900 text-neutral-100 rounded-2xl p-6 shadow-sm border border-neutral-800 space-y-6 relative overflow-hidden">
+        <div className="bg-neutral-900 text-neutral-100 rounded-2xl p-4 sm:p-6 shadow-sm border border-neutral-800 space-y-6 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-teal-500/5 rounded-full blur-xl" />
           
           <div className="flex justify-between items-center border-b border-neutral-800 pb-3">
             <div className="flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-teal-400 animate-pulse" />
-              <h4 className="font-semibold text-sm">Escáner Sensor QR de Alta Fidelidad</h4>
+              <QrCode className="w-5 h-5 text-teal-400" />
+              <h4 className="font-semibold text-base">Buscar una reserva</h4>
             </div>
-            <span className="text-micro font-mono text-neutral-500">EMULADOR SENSOR ÓPTICO</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
             
             {/* Visual Screen of simulated scanner */}
-            <div className={`bg-neutral-950 border border-neutral-800 rounded-2xl h-56 relative overflow-hidden flex flex-col items-center justify-center ${useRealCamera ? 'p-0' : 'p-4'}`}>
+            <div className={`bg-neutral-950 border border-neutral-800 rounded-2xl h-56 relative overflow-hidden flex-col items-center justify-center ${useRealCamera ? 'flex p-0' : 'hidden p-4 md:flex'}`}>
               
               {useRealCamera ? (
                 <div id="qr-camera-element" className="w-full h-full object-cover"></div>
@@ -133,8 +139,8 @@ export default function ReceptionCheckInModule({
                         <QrCode className="w-6 h-6 text-teal-400 absolute inset-0 m-auto" />
                       </div>
                       <div>
-                        <p className="text-xs font-mono font-bold tracking-wide text-teal-400">ANALIZANDO CÓDIGO QR</p>
-                        <p className="text-micro text-neutral-500 mt-1">Calibrando sensor de matriz óptica...</p>
+                        <p className="text-xs font-mono font-bold tracking-wide text-teal-400">LEYENDO EL CÓDIGO</p>
+                        <p className="text-micro text-neutral-300 mt-1">Un momento…</p>
                       </div>
                       <div className="w-40 bg-neutral-800 h-1 rounded-full overflow-hidden">
                         <div className="bg-teal-400 h-full transition-all duration-150" style={{ width: `${scanProgress}%` }} />
@@ -142,12 +148,12 @@ export default function ReceptionCheckInModule({
                     </div>
                   ) : (
                     <div className="flex flex-col items-center gap-3 text-center z-10 p-4">
-                      <div className="w-14 h-14 bg-neutral-900 border border-neutral-800 rounded-2xl flex items-center justify-center text-neutral-500">
+                      <div className="w-14 h-14 bg-neutral-900 border border-neutral-800 rounded-2xl flex items-center justify-center text-neutral-300">
                         <QrCode className="w-7 h-7" />
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-neutral-300">Posicione el ticket o carné QR del huésped</p>
-                        <p className="text-micro text-neutral-500 mt-1">Soporta auto-enfoque con calibración de contraste integrado.</p>
+                        <p className="text-xs font-semibold text-neutral-300">Aquí verás la cámara</p>
+                        <p className="text-micro text-neutral-300 mt-1">Enfoca el código QR que recibió el huésped.</p>
                       </div>
                     </div>
                   )}
@@ -158,17 +164,18 @@ export default function ReceptionCheckInModule({
             {/* Operations form column */}
             <div className="space-y-4">
               <div>
-                <span className="text-micro font-bold text-neutral-500 uppercase tracking-wider block mb-1">Entrada Manual Alternativa</span>
-                <p className="text-xs text-neutral-400 leading-relaxed">Si el sensor presenta dificultades para enfocar, digite manualmente el código alfanumérico de reservación:</p>
+                <p className="text-sm text-neutral-200 leading-relaxed">Escanea el QR del huésped o escribe el código de su reserva.</p>
               </div>
 
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Ej: RES-XYZ789"
+                  placeholder="Ej.: RES-1024"
+                  aria-label="Código de la reserva"
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleManualSearch(); }}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
-                  className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs font-mono text-teal-400 focus:outline-none focus:border-teal-500"
+                  className="min-w-0 flex-1 bg-neutral-950 border border-neutral-600 rounded-xl px-3 py-2 text-xs font-mono text-teal-400 focus:outline-none focus:border-teal-500"
                 />
                 <Button
                   type="button"
@@ -179,6 +186,12 @@ export default function ReceptionCheckInModule({
                   Buscar
                 </Button>
               </div>
+              {scanError && !scannedResult && (
+                <p role="alert" className="flex items-start gap-2 rounded-xl bg-danger-50 p-3 text-xs font-semibold text-danger-700">
+                  <AlertTriangle className="mt-px h-4 w-4 shrink-0" />
+                  {scanError}
+                </p>
+              )}
 
               <div className="border-t border-neutral-800/60 pt-3 flex flex-col gap-2">
                 {!useRealCamera ? (
@@ -193,8 +206,8 @@ export default function ReceptionCheckInModule({
                   <div className="space-y-2">
                     {cameras.length > 1 && (
                       <div className="flex items-center gap-1.5 bg-neutral-950 p-1.5 rounded-lg border border-neutral-800">
-                        <span className="text-micro font-mono text-neutral-500 uppercase ml-1">Lente:</span>
-                        <SelectPicker label="Lente"
+                        <span className="text-micro text-neutral-300 ml-1">Cámara:</span>
+                        <SelectPicker label="Cámara" tone="dark"
                           value={activeCamId}
                           onChange={(e) => switchCamera(e.target.value)}
                           className="flex-1 bg-transparent text-micro font-semibold text-neutral-300 focus:outline-none cursor-pointer"
@@ -222,10 +235,7 @@ export default function ReceptionCheckInModule({
 
         {/* ACTIVE SCANNED RESULT OPERATIONS DRAWER */}
         {scannedResult && (
-          <div className="bg-white rounded-2xl p-6 border-2 border-teal-500/40 shadow-sm space-y-5 animate-fade-in relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-teal-500 text-neutral-950 px-4 py-1 rounded-bl-2xl text-micro font-bold font-mono tracking-wider">
-              ENFOQUE ACTIVO
-            </div>
+          <div ref={abiertaRef} className="scroll-mt-20 md:scroll-mt-24 bg-white rounded-2xl p-4 sm:p-6 border-2 border-teal-500/40 shadow-sm space-y-5 animate-fade-in">
             
             {scanError && (
               <div className="bg-danger-50 border border-danger-200 text-danger-700 p-3 rounded-xl text-xs flex items-center gap-2 font-semibold">
@@ -244,23 +254,19 @@ export default function ReceptionCheckInModule({
                   <h4 className="font-bold text-neutral-900 text-sm mt-1">
                     {scannedResult.reservationType==='alquiler_mensual'?'Arrendatario':'Huésped'}: {users.find(u => u.id === scannedResult.guestId)?.nombre} {users.find(u => u.id === scannedResult.guestId)?.apellido}
                   </h4>
-                  <p className="text-micro text-neutral-400 font-medium">{scannedResult.roomId?.startsWith('room-full-')?'Inmueble':'Cuarto'} {rooms.find(r => r.id === scannedResult.roomId)?.numero} • {rooms.find(r => r.id === scannedResult.roomId)?.nombre}</p>
+                  <p className="text-micro text-neutral-400 font-medium">{scannedResult.roomId?.startsWith('room-full-')?'Inmueble':'Habitación'} {rooms.find(r => r.id === scannedResult.roomId)?.numero} • {rooms.find(r => r.id === scannedResult.roomId)?.nombre}</p>
                 </div>
               </div>
               
-              <div className="flex flex-col text-right">
-                <span className="text-micro font-bold text-neutral-400 uppercase tracking-wider">ESTADO DE RESERVA</span>
-                <span className={`text-xs font-bold uppercase mt-1 self-start md:self-end ${
+              <div className="flex flex-col md:text-right">
+                <span className="text-micro font-bold text-neutral-400 uppercase tracking-wider">Estado</span>
+                <span className={`text-xs font-bold mt-1 self-start md:self-end ${
                   scannedResult.estado === 'ocupada' ? 'text-info-600 bg-info-50 px-2 py-0.5 rounded-lg border border-info-100' :
                   scannedResult.estado === 'confirmada' ? 'text-success-700 bg-success-50 px-2 py-0.5 rounded-lg border border-success-100' :
-                  scannedResult.estado === 'pendiente' ? 'text-warning-600 bg-warning-50 px-2 py-0.5 rounded-lg border border-warning-100' :
+                  scannedResult.estado === 'pendiente' ? 'text-warning-700 bg-warning-50 px-2 py-0.5 rounded-lg border border-warning-100' :
                   'text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-lg'
                 }`}>
-                  {scannedResult.estado === 'pendiente' ? 'Pendiente Pago' :
-                   scannedResult.estado === 'confirmada' ? 'Por Ingresar' :
-                   scannedResult.estado === 'ocupada' ? 'En Estadía' :
-                   scannedResult.estado === 'finalizada' ? 'Finalizada' :
-                   scannedResult.estado === 'cancelada' ? 'Cancelada' : scannedResult.estado}
+                  {ESTADO_RESERVA[scannedResult.estado]}
                 </span>
               </div>
             </div>
@@ -268,22 +274,22 @@ export default function ReceptionCheckInModule({
             {/* Reservation Detail Rows */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-neutral-50 rounded-2xl border border-neutral-100 text-xs">
               <div>
-                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Fecha Check-In:</span>
-                <span className="font-semibold text-neutral-800">{scannedResult.fechaEntrada}</span>
+                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Entrada</span>
+                <span className="font-semibold text-neutral-800">{fechaCorta(scannedResult.fechaEntrada)}</span>
               </div>
               <div>
-                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Fecha Check-Out:</span>
-                <span className="font-semibold text-neutral-800">{scannedResult.fechaSalida}</span>
+                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Salida</span>
+                <span className="font-semibold text-neutral-800">{fechaCorta(scannedResult.fechaSalida)}</span>
               </div>
               <div>
-                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Total Transacción:</span>
-                <span className="font-mono font-bold text-neutral-800">${scannedResult.total} USD</span>
+                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Total</span>
+                <span className="font-mono font-bold text-neutral-800">${scannedResult.total.toFixed(2)} USD</span>
               </div>
               <div>
-                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Servicios Extra:</span>
+                <span className="text-micro text-neutral-400 block font-bold uppercase tracking-wider">Extras</span>
                 <span className="font-semibold text-neutral-800 block truncate">
                   {scannedResult.serviciosAdicionales && scannedResult.serviciosAdicionales.length > 0 
-                    ? `${scannedResult.serviciosAdicionales.length} contratados` 
+                    ? `${scannedResult.serviciosAdicionales.length} ${scannedResult.serviciosAdicionales.length === 1 ? 'servicio' : 'servicios'}` 
                     : 'Ninguno'}
                 </span>
               </div>
@@ -313,9 +319,9 @@ export default function ReceptionCheckInModule({
                 scannedResult.montoPendiente !== undefined && scannedResult.montoPendiente > 0 ? (
                   <div className="w-full space-y-3">
                     <div className="bg-warning-50 border border-warning-200 text-warning-800 p-3 rounded-xl text-micro leading-relaxed">
-                      ⚠️ **Estadía con Saldo Pendiente**: Esta reserva tiene un saldo pendiente de <strong>${scannedResult.montoPendiente.toFixed(2)} USD</strong>. Al procesar el ingreso, se asume que el cliente ha liquidado este monto.
+                      Esta reserva tiene un saldo pendiente de <strong>${scannedResult.montoPendiente.toFixed(2)} USD</strong>. Al procesar el ingreso, se asume que el cliente ha liquidado este monto.
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <Button
                         type="button"
                         onClick={() => {
@@ -387,9 +393,9 @@ export default function ReceptionCheckInModule({
               {scannedResult.estado === 'pendiente' && scannedResult.reservationType!=='alquiler_mensual' && (
                 <div className="w-full space-y-3">
                   <div className="bg-warning-50 border border-warning-200 text-warning-800 p-3 rounded-xl text-micro leading-relaxed">
-                    ⚠️ **Transacción en Estado Pendiente de Pago**: Elija una opción para registrar el pago inicial y pasar la reserva a estado <strong>Reservada</strong>.
+                    Esta reserva aún no tiene pago. Registra cuánto pagó el huésped para confirmarla.
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <Button
                       type="button"
                       onClick={() => {
@@ -489,10 +495,10 @@ export default function ReceptionCheckInModule({
       <div className="space-y-8">
         
         {/* PLANILLA DE RESERVAS BOARD WITH FILTERS */}
-        <div className="bg-white rounded-2xl p-6 border border-neutral-200 shadow-sm space-y-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200 shadow-sm space-y-4">
           <div className="border-b border-neutral-100 pb-3">
             <h4 className="text-base font-bold text-brand-navy1">Reservas del establecimiento</h4>
-            <p className="text-micro text-neutral-400 mt-0.5">Filtros dinámicos por habitación y fecha</p>
+            <p className="text-micro text-neutral-400 mt-0.5">Las de hoy, o las que elijas por habitación y fecha</p>
           </div>
 
           {/* Filters Panel */}
@@ -528,9 +534,9 @@ export default function ReceptionCheckInModule({
                   setFilterRoomId('all');
                   setFilterDate(todayStr);
                 }}
-                variant="icon" className="flex-1"
+                variant="secondary" size="sm" className="flex-1"
               >
-                Filtros por Defecto (Hoy)
+                Ver las de hoy
               </Button>
               <Button
                 type="button"
@@ -540,17 +546,17 @@ export default function ReceptionCheckInModule({
                 }}
                 variant="secondary" size="sm"
               >
-                Limpiar Fecha
+                Todas las fechas
               </Button>
             </div>
           </div>
 
           {/* Filtered Reservation List */}
-          <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
             {filteredReservations.length === 0 ? (
               <div className="text-center py-6 text-neutral-400 text-xs">
-                <p className="font-semibold">Sin reservaciones</p>
-                <p className="text-micro mt-1">No hay reservas coincidentes con los filtros seleccionados.</p>
+                <p className="font-semibold">Sin reservas</p>
+                <p className="text-micro mt-1">No hay reservas con estos filtros.</p>
               </div>
             ) : (
               filteredReservations.map(res => {
@@ -558,36 +564,33 @@ export default function ReceptionCheckInModule({
                 const room = rooms.find(r => r.id === res.roomId);
 
                 return (
-                  <div key={res.id} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 flex justify-between items-center hover:bg-neutral-100 transition-colors">
-                    <div className="space-y-0.5">
+                  <div key={res.id} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 flex flex-wrap justify-between items-center gap-2 hover:bg-neutral-100 transition-colors">
+                    <div className="min-w-0 flex-1 basis-40 space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-micro font-bold text-neutral-800 uppercase">{res.id}</span>
-                        <span className="text-micro font-mono text-neutral-400">Habit. {room?.numero}</span>
+                        <span className="text-micro text-neutral-500">Hab. {room?.numero}</span>
                       </div>
                       <p className="text-xs font-semibold text-neutral-700">{guest?.nombre} {guest?.apellido}</p>
-                      <p className="text-micro text-neutral-400">{res.reservationType==='alquiler_mensual'?'Inicio':'Ingreso'} {res.fechaEntrada} · Fin {res.fechaSalida}</p>
+                      <p className="text-micro text-neutral-400">{periodoCorto(res.fechaEntrada, res.fechaSalida)}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className={`px-1.5 py-0.5 rounded-lg text-micro font-bold uppercase ${
+                      <span className={`px-1.5 py-0.5 rounded-lg text-micro font-bold ${
                         res.estado === 'confirmada' ? 'bg-success-50 text-success-700 border border-success-100' :
-                        res.estado === 'pendiente' ? 'bg-warning-50 text-warning-600 border border-warning-100' :
+                        res.estado === 'pendiente' ? 'bg-warning-50 text-warning-700 border border-warning-100' :
                         res.estado === 'ocupada' ? 'bg-info-50 text-info-700' :
                         res.estado === 'finalizada' ? 'bg-neutral-200 text-neutral-600' :
                         'bg-danger-50 text-danger-700'
                       }`}>
-                        {res.estado === 'pendiente' ? 'P. Pago' :
-                         res.estado === 'confirmada' ? 'Reserv.' :
-                         res.estado === 'ocupada' ? 'Estadía' :
-                         res.estado === 'finalizada' ? 'Fin' :
-                         res.estado === 'cancelada' ? 'Canc.' : res.estado}
+                        {ESTADO_RESERVA[res.estado]}
                       </span>
                       
                       <Button
                         onClick={() => handleSimulateScan(res.id)}
-                        variant="icon"
+                        variant="primary" size="sm"
+                        aria-label={`Abrir la reserva ${res.id}`}
                       >
-                        Operar
+                        Abrir
                       </Button>
                     </div>
                   </div>
@@ -598,27 +601,27 @@ export default function ReceptionCheckInModule({
         </div>
 
         {/* ROOM STATE OPERATIVE GRID */}
-        <div className="bg-white rounded-2xl p-6 border border-neutral-200 shadow-sm space-y-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 border border-neutral-200 shadow-sm space-y-4">
           <div className="border-b border-neutral-100 pb-3 flex justify-between items-center">
             <h4 className="text-base font-bold text-brand-navy1">Estado de las habitaciones</h4>
-            <span className="text-micro bg-neutral-100 text-neutral-600 font-mono font-bold px-1.5 py-0.5 rounded-lg">
-              {hotelRooms.length} cuartos
+            <span className="shrink-0 text-micro bg-neutral-100 text-neutral-600 font-bold px-1.5 py-0.5 rounded-lg">
+              {hotelRooms.length} habitaciones
             </span>
           </div>
 
           <div className="space-y-3">
             <p className="text-micro text-neutral-500 leading-normal">
-              Configure manualmente los estados de vaciado y desinfección higiénica.
+              Cambia el estado cuando una habitación quede lista o necesite arreglos.
             </p>
 
-            <div className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 gap-2 max-h-96 overflow-y-auto pr-1">
               {hotelRooms.map(room => (
                 <div key={room.id} className="p-2 bg-neutral-50 rounded-xl border border-neutral-100 flex justify-between items-center">
                   <div>
                     <span className="text-micro bg-white border border-neutral-200 text-neutral-600 px-1 py-0.5 rounded-lg font-mono font-bold">
                       N° {room.numero}
                     </span>
-                    <h5 className="font-semibold text-neutral-800 text-micro mt-0.5 truncate max-w-[120px]">{room.nombre}</h5>
+                    <h5 className="font-semibold text-neutral-800 text-xs mt-0.5 truncate max-w-40">{room.nombre}</h5>
                   </div>
 
                   <SelectPicker label="Estado de la habitación" size="sm"

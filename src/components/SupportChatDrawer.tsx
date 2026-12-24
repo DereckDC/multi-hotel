@@ -423,27 +423,29 @@ export default function SupportChatDrawer({
   const selectedClientObj = hotelClients.find(c => c.id === selectedCustomerId);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 ">
+    <div id="chat-flotante" className="fixed bottom-[calc(1rem+var(--alto-barra)+var(--safe-bottom))] right-4 z-50 md:bottom-6 md:right-6 print:hidden">
       {/* 1. FLOATING ACTION LAUNCH BUBBLE */}
       <button
         id="support-chat-bubble-launcher"
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-14 h-14 rounded-full flex items-center justify-center cursor-pointer shadow-xl transition-transform active:scale-90 relative ${
+        className={`w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center cursor-pointer shadow-xl transition-transform active:scale-90 relative ${
           isOpen 
             ? 'bg-brand-navy1 text-brand-cyan border border-brand-cyan/30' 
             : 'bg-brand-cyan text-brand-navy2 hover:bg-brand-cyan-light hover:scale-105'
         }`}
+        aria-label={isOpen ? "Cerrar chat" : "Abrir chat"}
+        aria-expanded={isOpen}
         title={isStaff ? "Chat del Hotel: Huéspedes y Equipo Interno" : "Canal de Asistencia con Recepción"}
       >
         {isOpen ? (
           <X className="w-6 h-6 animate-fade-in" />
         ) : (
-          <MessageCircle className="w-6 h-6 animate-pulse" />
+          <MessageCircle className="w-6 h-6" />
         )}
 
         {/* Unread Alert Bullet Notification */}
         {totalUnreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-danger-600 text-white text-micro font-bold px-2 py-0.5 rounded-full flex items-center justify-center border-2 border-white animate-bounce">
+          <span className="absolute -top-1 -right-1 bg-danger-600 text-white text-micro font-bold px-2 py-0.5 rounded-full flex items-center justify-center border-2 border-white">
             {totalUnreadCount}
           </span>
         )}
@@ -460,7 +462,7 @@ export default function SupportChatDrawer({
             onAnimationComplete={() => {
               forceScrollToBottom('auto');
             }}
-            className="fixed sm:absolute bottom-20 sm:bottom-16 right-3 left-3 sm:left-auto sm:right-0 w-auto sm:w-[410px] max-w-[calc(100vw-24px)] h-[78vh] max-h-[560px] bg-brand-navy2 border border-brand-navy1/80 rounded-2xl shadow-xl flex flex-col overflow-hidden text-neutral-100 z-50"
+            className="fixed sm:absolute bottom-[calc(4.75rem+var(--alto-barra)+var(--safe-bottom))] sm:bottom-16 right-3 left-3 sm:left-auto sm:right-0 w-auto sm:w-[410px] max-w-[calc(100vw-24px)] h-[68dvh] sm:h-[78vh] max-h-[560px] bg-brand-navy2 border border-brand-navy1/80 rounded-2xl shadow-xl flex flex-col overflow-hidden text-neutral-100 z-50"
           >
             {/* Dark Aesthetic Header */}
             <div className="bg-gradient-to-r from-brand-navy1 to-brand-navy2 p-3.5 border-b border-brand-navy1 flex items-center justify-between">

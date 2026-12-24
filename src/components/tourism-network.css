@@ -161,3 +161,11 @@
 
 .ecoBand .ecoContact:hover {background:#ffffff26}
 .ecoBand a:focus-visible {outline:3px solid white;outline-offset:3px}
+
+/* Teléfono: la portada ocupa poco para que los alojamientos se vean enseguida */
+@container (max-width:480px) {
+  .ecoCompact .ecoIntro { gap: 12px; }
+  .ecoCompact h1 { margin: 0 0 6px; font-size: 1.25rem; }
+  .ecoCompact .ecoActions { flex-wrap: nowrap; }
+  .ecoCompact .ecoActions > * { flex: 1 1 0; width: auto; min-height: 42px; padding: 8px 10px; font-size: 13px; }
+}

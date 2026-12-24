@@ -1,3 +1,6 @@
+import { fechaHora } from '../utils/fechas';
+import { ROL } from '../utils/estados';
+import type { UserRole } from '../types';
 import React from 'react';
 import { Room } from '../types';
 import { ActivityLog } from '../store';
@@ -64,26 +67,26 @@ export default function ReceptionIncidenciasModule({
               </div>
             ) : (
             <div>
-              <label className="text-xs font-semibold text-neutral-500 block mb-1">Seleccionar Habitación:</label>
+              <label className="text-xs font-semibold text-neutral-500 block mb-1">Habitación</label>
               <SelectPicker label="Seleccionar Habitación"
                 required
                 value={incidentRoomId}
                 onChange={(e) => setIncidentRoomId(e.target.value)}
                 className="w-full text-xs border border-neutral-200 rounded-lg p-2 focus:ring-1 focus:ring-teal-500 focus:outline-none bg-white cursor-pointer text-neutral-800"
               >
-                <option value="">Elegir número de cuarto...</option>
+                <option value="">Elige una habitación</option>
                 {rooms.filter(r => r.hotelId === receptionistHotel?.id).map(r => (
-                  <option key={r.id} value={r.id}>Cuarto {r.numero} ({r.nombre})</option>
+                  <option key={r.id} value={r.id}>N.º {r.numero} · {r.nombre}</option>
                 ))}
               </SelectPicker>
             </div>
             )}
 
             <div>
-              <label className="text-xs font-semibold text-neutral-500 block mb-1">Descripción del desperfecto:</label>
+              <label className="text-xs font-semibold text-neutral-500 block mb-1">¿Qué pasó?</label>
               <textarea
                 required
-                placeholder="Ej: Fuga de agua en el lavabo del baño, persiana principal atascada, etc."
+                placeholder="Ej.: fuga de agua en el lavabo, la persiana no cierra…"
                 value={incidentText}
                 onChange={(e) => setIncidentText(e.target.value)}
                 className="w-full text-xs border border-neutral-200 rounded-lg p-2 focus:ring-1 focus:ring-teal-500 focus:outline-none h-20"
@@ -94,7 +97,7 @@ export default function ReceptionIncidenciasModule({
               type="submit"
               variant="primary" size="md" className="w-full"
             >
-              Reportar Incidencia
+              Reportar incidencia
             </Button>
           </form>
         </div>
@@ -107,11 +110,11 @@ export default function ReceptionIncidenciasModule({
             <div>
               <h4 className="text-base font-bold text-brand-navy1">Historial de incidencias</h4>
               <p className="text-xs text-neutral-400 mt-0.5">
-                Historial consolidado de desperfectos, averías y reparaciones técnicas registradas en este establecimiento.
+                Arreglos y novedades de este establecimiento.
               </p>
             </div>
-            <span className="text-xs bg-danger-50 text-danger-600 border border-danger-100 px-2.5 py-0.5 rounded-full font-bold font-mono">
-              {hotelIncidents.length} reportadas
+            <span className="shrink-0 text-xs bg-neutral-100 text-neutral-700 border border-neutral-200 px-2.5 py-0.5 rounded-full font-bold">
+              {hotelIncidents.length} {hotelIncidents.length === 1 ? 'reportada' : 'reportadas'}
             </span>
           </div>
 
@@ -120,7 +123,7 @@ export default function ReceptionIncidenciasModule({
               <div className="text-center py-12 text-neutral-400">
                 <ShieldAlert className="w-12 h-12 text-neutral-200 mx-auto mb-3" />
                 <p className="font-semibold text-xs">Sin incidencias reportadas</p>
-                <p className="text-micro mt-1">El establecimiento se encuentra operando al 100% libre de desperfectos técnicos.</p>
+                <p className="text-micro mt-1">Cuando reportes una, aparecerá aquí.</p>
               </div>
             ) : (
               hotelIncidents.map((log) => (
@@ -128,15 +131,15 @@ export default function ReceptionIncidenciasModule({
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="px-1.5 py-0.5 bg-danger-50 text-danger-700 border border-danger-100 rounded-lg text-micro font-bold uppercase">Reporte</span>
-                      <span className="text-micro font-mono text-neutral-400 font-medium">{new Date(log.timestamp).toLocaleString()}</span>
+                      <span className="text-micro font-mono text-neutral-400 font-medium">{fechaHora(log.timestamp)}</span>
                     </div>
                     <p className="text-xs font-semibold text-neutral-800 leading-normal">{log.detalles}</p>
-                    <p className="text-micro text-neutral-400">Registrado por: <strong className="text-neutral-600">{log.user}</strong> ({log.role})</p>
+                    <p className="text-micro text-neutral-400">Registrado por: <strong className="text-neutral-600">{log.user}</strong> ({ROL[log.role as UserRole] || log.role})</p>
                   </div>
                   
                   <div className="shrink-0">
                     <span className="px-2 py-1 bg-warning-50 text-warning-700 border border-warning-100 rounded-lg text-micro font-mono font-bold uppercase">
-                      {isProperty ? 'Reporte de propiedad' : 'Mantenimiento Activo'}
+                      {isProperty ? 'Reporte de propiedad' : 'En mantenimiento'}
                     </span>
                   </div>
                 </div>

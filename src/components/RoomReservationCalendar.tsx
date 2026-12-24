@@ -1,3 +1,4 @@
+import { fechaCorta } from '../utils/fechas';
 import React, { useState, useMemo } from 'react';
 import {
   Calendar as CalendarIcon,
@@ -491,7 +492,7 @@ export function RoomReservationCalendar({
           <div className="flex justify-between items-center pb-2 border-b border-neutral-100">
             <div className="flex items-center gap-2">
               <CalendarIcon className="w-4 h-4 text-teal-600" />
-              <span className="text-xs font-bold text-neutral-800 uppercase tracking-wide">Bitácora: {selectedDateStr}</span>
+              <span className="text-xs font-bold text-neutral-800 uppercase tracking-wide">{fechaCorta(selectedDateStr)}</span>
             </div>
             <span className="text-micro text-neutral-400 font-mono font-bold bg-neutral-100 px-2 py-0.5 rounded-lg">
               {selectedDateStr === todayStr ? 'Hoy' : `Día ${selectedDateStr.split('-')[2]}`}
@@ -542,7 +543,7 @@ export function RoomReservationCalendar({
 
           {dayTouching.length === 0 && dayBlocks.length === 0 ? (
             <div className="p-4 bg-success-50/50 border border-success-100 rounded-xl text-center space-y-1">
-              <CheckCircle2 className="w-7 h-7 text-success-600 mx-auto" />
+              <CheckCircle2 className="w-7 h-7 text-success-700 mx-auto" />
               <p className="text-xs font-bold text-success-900">Día 100% libre</p>
               <p className="text-micro text-success-700 max-w-xs mx-auto leading-normal">
                 {isStaff ? 'No hay huéspedes registrados para este día con los filtros activos.' : 'Esta fecha está totalmente disponible para tu hospedaje.'}
@@ -593,11 +594,11 @@ export function RoomReservationCalendar({
                       <div className="grid grid-cols-2 gap-2 text-micro font-semibold bg-neutral-50 p-2 rounded-lg border border-neutral-100">
                         <div>
                           <span className="text-neutral-400 block text-micro uppercase tracking-wider font-bold">{res.reservationType==='alquiler_mensual'?'Inicio':'Llegada'}</span>
-                          <span className="text-success-700 font-mono">{res.fechaEntrada}</span>
+                          <span className="text-success-700 font-mono">{fechaCorta(res.fechaEntrada)}</span>
                         </div>
                         <div>
                           <span className="text-neutral-400 block text-micro uppercase tracking-wider font-bold">{res.reservationType==='alquiler_mensual'?'Fin':'Salida'}</span>
-                          <span className="text-danger-600 font-mono">{res.fechaSalida}</span>
+                          <span className="text-danger-600 font-mono">{fechaCorta(res.fechaSalida)}</span>
                         </div>
                       </div>
                     </div>
@@ -649,7 +650,7 @@ export function RoomReservationCalendar({
                 <span>Operaciones de hoy</span>
               </div>
               <p>
-                <strong className="text-neutral-800">{arrivals.length} llegadas</strong> y <strong className="text-neutral-800">{departures.length} salidas</strong> previstas para hoy ({todayStr}).
+                <strong className="text-neutral-800">{arrivals.length} {arrivals.length === 1 ? 'llegada' : 'llegadas'}</strong> y <strong className="text-neutral-800">{departures.length} {departures.length === 1 ? 'salida' : 'salidas'}</strong> para hoy.
               </p>
             </div>
           );

@@ -165,7 +165,7 @@ export default function LegalPageView({ documentType, onClose, onSelectDoc }: Le
           </div>
 
           {/* DYNAMIC COMPLIANCE REDACTION FOR ROOMIA */}
-          <div className="prose prose-sm prose-teal max-w-none text-neutral-600 leading-relaxed space-y-6 text-xs md:text-sm">
+          <div className="texto-lectura prose prose-sm prose-teal max-w-none text-neutral-600 leading-relaxed space-y-6 text-xs md:text-sm">
             
             {/* TERMINOS Y CONDICIONES */}
             {documentType === 'terminos' && (
@@ -898,7 +898,7 @@ export default function LegalPageView({ documentType, onClose, onSelectDoc }: Le
             {/* SHARED COMPLIANCE SIGNATURE */}
             <div className="mt-10 pt-6 border-t border-neutral-100 flex flex-col sm:flex-row items-center justify-between text-micro text-neutral-400 gap-4" id="legal-compliance-footer">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-success-600" />
+                <ShieldCheck className="w-4 h-4 text-success-700" />
                 <span>Garantía de Cumplimiento PMS Homologado</span>
               </div>
               <span className="font-mono text-micro">Identificador Legal Único: R-PMS-EC-2026</span>

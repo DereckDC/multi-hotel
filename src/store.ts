@@ -318,6 +318,8 @@ export function useHotelStore() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string>('');
   const [isInitialSyncing, setIsInitialSyncing] = useState<boolean>(true);
+  /** Reservas, usuarios y demás datos de la cuenta: llegan después del catálogo */
+  const [isAccountSyncing, setIsAccountSyncing] = useState<boolean>(true);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
@@ -422,6 +424,7 @@ export function useHotelStore() {
     let disposed = false;
     setReservations([]); setTransactions([]); setLogs([]); setMessages([]); setHotelOwners({});
     setUsers(prev => prev.filter(u => u.id === currentUserId));
+    setIsAccountSyncing(true);
     const fetchSupabaseData = async () => {
       // Prioritize public catalog fetch to minimize LCP & Critical Path Latency
       const catalogPromise = Promise.allSettled([
@@ -487,12 +490,18 @@ export function useHotelStore() {
         if (txRes.status === 'fulfilled' && txRes.value.data) {
           setTransactions(txRes.value.data.map(mapPaymentTransactionFromDb).filter(Boolean) as PaymentTransaction[]);
         }
+        setIsAccountSyncing(false);
       }).catch(err => {
         console.warn("Background tables sync exception:", err);
+        if (!disposed) setIsAccountSyncing(false);
       });
 
-      // Safety timeout to guarantee isInitialSyncing is cleared even in network timeouts
-      setTimeout(() => setIsInitialSyncing(false), 2000);
+      // Límite de espera. Con 2 segundos, una conexión lenta mostraba «no hay alojamientos» antes de tiempo
+      setTimeout(() => {
+        if (disposed) return;
+        setIsInitialSyncing(false);
+        setIsAccountSyncing(false);
+      }, 20000);
       await catalogPromise;
     };
 
@@ -2031,6 +2040,7 @@ export function useHotelStore() {
     activeUser,
     activeUserId: currentUserId,
     isInitialSyncing,
+    isAccountSyncing,
     switchSessionUser,
     factoryResetAll,
     saveHotel,

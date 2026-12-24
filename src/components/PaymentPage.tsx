@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../supabase';
+import { fechaCorta } from '../utils/fechas';
 import { isNativeApp, PRODUCTION_ORIGIN } from '../utils/platform';
 
 const BOX_JS = 'https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.js';
@@ -110,7 +111,7 @@ function SummaryCard({ s }: { s: Summary }) {
       {s.reservationId && <div className="flex justify-between gap-3"><span className="text-neutral-500">Reserva</span><span className="font-mono font-semibold">{s.reservationId}</span></div>}
       {s.hotel && <div className="flex justify-between gap-3"><span className="text-neutral-500">Establecimiento</span><span className="font-semibold text-right">{s.hotel}</span></div>}
       {s.room && <div className="flex justify-between gap-3"><span className="text-neutral-500">Alojamiento</span><span className="text-right">{s.room}</span></div>}
-      {s.fechaEntrada && <div className="flex justify-between gap-3"><span className="text-neutral-500">Fechas</span><span>{s.fechaEntrada} → {s.fechaSalida}</span></div>}
+      {s.fechaEntrada && <div className="flex justify-between gap-3"><span className="text-neutral-500">Fechas</span><span>{fechaCorta(s.fechaEntrada)} → {fechaCorta(s.fechaSalida)}</span></div>}
       <div className="flex justify-between gap-3 pt-2 mt-2 border-t border-neutral-200">
         <span className="font-semibold">Total a pagar</span>
         <span className="text-xl font-extrabold text-brand-navy1">{usd(s.amount)}</span>
@@ -227,7 +228,7 @@ function ResponseView() {
       )}
       {state === 'aprobado' && (
         <div className="text-center">
-          <div className="mx-auto w-14 h-14 rounded-full bg-success-100 text-success-600 flex items-center justify-center text-3xl">✓</div>
+          <div className="mx-auto w-14 h-14 rounded-full bg-success-100 text-success-700 flex items-center justify-center text-3xl">✓</div>
           <h1 className="mt-3 text-xl font-extrabold text-brand-navy1">Pago aprobado</h1>
           <p className="mt-1 text-sm text-neutral-600">
             {isPlanKind(data?.kind)

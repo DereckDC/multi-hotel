@@ -241,7 +241,7 @@ export default function DashboardView({
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Controles */}
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-2xl font-bold text-brand-navy1">Dashboard</h3>
@@ -252,15 +252,15 @@ export default function DashboardView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex bg-white border border-neutral-200 rounded-xl p-0.5" role="group" aria-label="Período">
+        <div className="grid grid-cols-2 items-center gap-2.5 sm:flex sm:flex-wrap">
+          <div className="col-span-2 inline-flex justify-between bg-white border border-neutral-200 rounded-xl p-0.5" role="group" aria-label="Período">
             {PRESETS.map(p => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPreset(p.id)}
                 aria-pressed={preset === p.id}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                className={`max-sm:flex-1 px-1.5 sm:px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                   preset === p.id ? 'bg-brand-navy1 text-white' : 'text-neutral-600 hover:bg-neutral-100'
                 }`}
               >
@@ -270,14 +270,14 @@ export default function DashboardView({
           </div>
 
           {preset === 'custom' && (
-            <div className="flex items-center gap-1.5 bg-white border border-neutral-200 rounded-xl px-2.5 py-1.5 text-xs text-neutral-500">
+            <div className="col-span-2 flex items-center gap-1.5 bg-white border border-neutral-200 rounded-xl px-2.5 py-1.5 text-xs text-neutral-500">
               <input type="date" aria-label="Desde" value={customFrom} max={customTo} onChange={e => e.target.value && setCustomFrom(e.target.value)} className="bg-transparent font-semibold text-neutral-800 focus:outline-none" />
               <span>–</span>
               <input type="date" aria-label="Hasta" value={customTo} min={customFrom} onChange={e => e.target.value && setCustomTo(e.target.value)} className="bg-transparent font-semibold text-neutral-800 focus:outline-none" />
             </div>
           )}
 
-          <SelectPicker label="Comparar con" showLabel className="min-w-44" value={compare ? 'si' : 'no'} onChange={e => setCompare(e.target.value === 'si')}>
+          <SelectPicker label="Comparar con" showLabel className="sm:min-w-44" value={compare ? 'si' : 'no'} onChange={e => setCompare(e.target.value === 'si')}>
             <option value="si">{period.compareLabel}</option>
             <option value="no">Sin comparar</option>
           </SelectPicker>
@@ -285,7 +285,7 @@ export default function DashboardView({
           <SelectPicker
             label="Establecimiento"
             showLabel
-            className="min-w-44 max-w-64"
+            className="sm:min-w-44 sm:max-w-64"
             value={hotelFilter}
             disabled={!canFilterHotels}
             onChange={e => onHotelFilterChange(e.target.value)}
@@ -385,7 +385,7 @@ export default function DashboardView({
 
           {attention.length === 0 ? (
             <div className="flex items-center gap-3 p-4 rounded-xl bg-success-50 border border-success-100">
-              <CheckCircle2 className="w-5 h-5 text-success-600 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-success-700 shrink-0" />
               <p className="text-sm text-success-800 font-medium">Todo en orden. No hay nada urgente que resolver.</p>
             </div>
           ) : (

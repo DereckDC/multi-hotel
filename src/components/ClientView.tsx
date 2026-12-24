@@ -12,6 +12,8 @@ import { GuestBookings } from "./GuestBookings";
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { fechaCorta, periodoCorto } from '../utils/fechas';
+import { ESTADO_RESERVA } from '../utils/estados';
 import React, { useState } from 'react';
 import { Hotel, Room, Reservation, User, Review, RoomPriceVariation } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
@@ -153,6 +155,8 @@ interface ClientViewProps {
   openHotelId?: string | null;
   onRefreshCatalog?: () => Promise<boolean>;
   isLoading?: boolean;
+  /** Las reservas de la cuenta llegan después del catálogo */
+  isLoadingBookings?: boolean;
 }
 
 
@@ -177,7 +181,8 @@ export default function ClientView({
   activeTab: propActiveTab,
   onActiveTabChange,
   openHotelId,
-  isLoading = false
+  isLoading = false,
+  isLoadingBookings = false
 }: ClientViewProps) {
   // Navigation Tabs: 'explore' | 'properties' | 'reservations'
   const [localActiveTab, setLocalActiveTab] = useState<'explore' | 'properties' | 'reservations'>('explore');
@@ -1023,31 +1028,32 @@ export default function ClientView({
                 <div>
                   <h3 className="text-xl font-semibold text-neutral-800 flex items-center gap-2.5">
                     <span>
-                      {activeTab === 'explore' ? 'Catálogo de Hoteles Premium' : 'Catálogo de Propiedades Exclusivas'}{' '}
-                      ({(activeTab === 'explore' ? filteredHotels.length : filteredProperties.length) || (isLoading ? 2 : 0)})
+                      {activeTab === 'explore' ? 'Hoteles' : 'Casas y departamentos'}
+                      {!isLoading && ` (${activeTab === 'explore' ? filteredHotels.length : filteredProperties.length})`}
                     </span>
                     {isLoading && (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-micro font-semibold bg-teal-50 text-teal-700 border border-teal-200 animate-pulse">
                         <Loader2 className="w-3 h-3 text-teal-600 animate-spin" />
-                        <span>Sincronizando...</span>
+                        <span>Cargando…</span>
                       </span>
                     )}
                   </h3>
                   <p className="text-xs text-neutral-600 font-medium mt-1">
                     {activeTab === 'explore' 
-                      ? 'Elige un hotel boutique de primer nivel para explorar las habitaciones y suites disponibles.'
-                      : 'Explore nuestra selecta colección de casas y departamentos en alquiler temporario o venta definitiva.'}
+                      ? 'Elige dónde quedarte y mira sus habitaciones, precios y fechas libres.'
+                      : 'Casas y departamentos completos, en alquiler o en venta.'}
                   </p>
                 </div>
                 
                 {/* Filtros del catálogo: todos del mismo tamaño (hoja inferior en el teléfono, lista en escritorio) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
                   <OptionPicker
                     label="Provincia"
+                    className={activeTab === 'properties' || provinciaFilter !== 'todas' ? undefined : 'max-lg:col-span-2'}
                     icon={MapPin}
                     value={provinciaFilter}
                     emptyValue="todas"
-                    placeholder="Seleccionar provincia"
+                    placeholder="Todas"
                     options={[{ value: 'todas', label: 'Todas las provincias' }, ...getProvincesList().map(p => ({ value: p, label: p }))]}
                     onChange={(v) => {
                       setProvinciaFilter(v);
@@ -1062,7 +1068,7 @@ export default function ClientView({
                       icon={MapPin}
                       value={ciudadFilter}
                       emptyValue="todas"
-                      placeholder="Seleccionar ciudad"
+                      placeholder="Todas"
                       options={[{ value: 'todas', label: 'Todas las ciudades' }, ...getCitiesForProvince(provinciaFilter).map(c => ({ value: c, label: c }))]}
                       onChange={(v) => {
                         setCiudadFilter(v);
@@ -1077,7 +1083,7 @@ export default function ClientView({
                       icon={MapPin}
                       value={parroquiaFilter}
                       emptyValue="todas"
-                      placeholder="Seleccionar parroquia"
+                      placeholder="Todas"
                       options={[{ value: 'todas', label: 'Todas las parroquias' }, ...getParroquiasForCity(provinciaFilter, ciudadFilter).map(par => ({ value: par, label: par }))]}
                       onChange={setParroquiaFilter}
                     />
@@ -1085,11 +1091,11 @@ export default function ClientView({
 
                   {activeTab === 'properties' && (
                     <OptionPicker
-                      label="Tipo de propiedad"
+                      label="Tipo"
                       icon={Home}
                       value={propertyTypeFilter}
                       emptyValue="todos"
-                      placeholder="Seleccionar tipo de propiedad"
+                      placeholder="Todos"
                       options={[
                         { value: 'todos', label: 'Casas y departamentos' },
                         { value: 'casa', label: 'Casas' },
@@ -1100,12 +1106,12 @@ export default function ClientView({
                   )}
 
                   <OptionPicker
-                    label="Ordenar por precio"
+                    label="Ordenar"
                     icon={ArrowUpDown}
                     value={sortOrder}
                     options={[
-                      { value: 'asc', label: 'De menor a mayor precio' },
-                      { value: 'desc', label: 'De mayor a menor precio' }
+                      { value: 'asc', label: 'Menor precio' },
+                      { value: 'desc', label: 'Mayor precio' }
                     ]}
                     onChange={(v) => setSortOrder(v as 'asc' | 'desc')}
                   />
@@ -1115,7 +1121,7 @@ export default function ClientView({
                     icon={BedDouble}
                     value={bedsFilter}
                     emptyValue="todos"
-                    placeholder="Seleccionar número de camas"
+                    placeholder="Cualquiera"
                     options={[
                       { value: 'todos', label: 'Cualquier número de camas' },
                       { value: '1', label: '1 cama' },
@@ -1137,12 +1143,12 @@ export default function ClientView({
                     </div>
                     <div>
                       <p className="text-xs font-bold text-neutral-800">
-                        {activeTab === 'explore' ? 'Cargando hoteles...' : 'Actualizando catálogo...'}
+                        {activeTab === 'explore' ? 'Cargando hoteles…' : 'Cargando propiedades…'}
                       </p>
                       <p className="text-micro text-neutral-500">
                         {activeTab === 'explore'
-                          ? 'Recuperando alojamientos, suites disponibles y tarifas...'
-                          : 'Recuperando propiedades exclusivas disponibles...'}
+                          ? 'Un momento, estamos buscando los alojamientos disponibles.'
+                          : 'Un momento, estamos buscando las propiedades disponibles.'}
                       </p>
                     </div>
                   </div>
@@ -1236,6 +1242,11 @@ export default function ClientView({
                           transition={{ duration: 0.3 }}
                           whileHover={{ y: -6, scale: 1.015, boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.08)" }}
                           className="bg-white rounded-2xl overflow-hidden border border-neutral-200 hover:border-teal-500 transition-colors group cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500 flex flex-col"
+                          onKeyDown={(e) => {
+                            if (e.key !== 'Enter' && e.key !== ' ') return;
+                            e.preventDefault();
+                            e.currentTarget.click();
+                          }}
                           tabIndex={0}
                           role="button"
                           aria-label={`Ver detalles del alojamiento ${hotel.nombre}`}
@@ -1289,7 +1300,7 @@ export default function ClientView({
                                 {hotel.nombre}
                               </h4>
                               <span className="font-mono text-sm font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg shrink-0">
-                                ${displayPrice.toLocaleString()} <span className="font-normal text-xs text-neutral-600">
+                                {!isPropiedad && <span className="font-sans font-normal text-xs text-neutral-600">desde </span>}${displayPrice.toLocaleString()} <span className="font-normal text-xs text-neutral-600">
                                   {hotel.finalidad === 'venta' ? 'compra' : monthly(hotel) ? '/ mes' : '/ noche'}
                                 </span>
                               </span>
@@ -1357,7 +1368,7 @@ export default function ClientView({
                             </div>
 
                             <div className="pt-4 border-t border-neutral-100 flex items-center justify-between text-xs text-teal-600 font-semibold ">
-                              <span>{isPropiedad ? 'Ver detalles de propiedad' : 'Ver suites disponibles'}</span>
+                              <span>{isPropiedad ? 'Ver detalles' : 'Ver habitaciones'}</span>
                               <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                             </div>
                           </div>
@@ -1371,7 +1382,7 @@ export default function ClientView({
             </div>
           ) : bookingRoom !== null ? (
             // DYNAMIC 3-STEP RESERVATION FLOW (Eliminates excessive vertical scrolling)
-            <div className="space-y-5 animate-fade-in text-neutral-800 max-w-4xl mx-auto">
+            <div data-reservando className="space-y-5 animate-fade-in text-neutral-800 max-w-4xl mx-auto">
               <HeaderBackButton
                 onClick={() => {
                   setBookingRoom(null);
@@ -1447,7 +1458,7 @@ export default function ClientView({
                         ? 'bg-teal-700 text-white shadow-xs cursor-pointer'
                         : checkInDate && checkOutDate
                         ? 'bg-teal-50 text-teal-800 hover:bg-teal-100 cursor-pointer'
-                        : 'bg-neutral-50 text-neutral-300 cursor-not-allowed opacity-60'
+                        : 'bg-neutral-50 text-neutral-500 cursor-not-allowed'
                     }`}
                   >
                     <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-micro shrink-0">2</span>
@@ -1468,7 +1479,7 @@ export default function ClientView({
                         ? 'bg-teal-700 text-white shadow-xs cursor-pointer'
                         : checkInDate && checkOutDate
                         ? 'bg-teal-50 text-teal-800 hover:bg-teal-100 cursor-pointer'
-                        : 'bg-neutral-50 text-neutral-300 cursor-not-allowed opacity-60'
+                        : 'bg-neutral-50 text-neutral-500 cursor-not-allowed'
                     }`}
                   >
                     <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-micro shrink-0">{hasExtras?3:2}</span>
@@ -1501,7 +1512,7 @@ export default function ClientView({
                               <span>Contrato de Alquiler Residencial</span>
                             </h4>
                             <p className="text-xs text-neutral-500 mt-0.5">
-                              Seleccione la fecha de inicio y el plazo del alquiler (mínimo {formatRentalMonths(getRentalMinMonths(bHotel))}, definido por el propietario).
+                              Selecciona la fecha de inicio y el plazo del alquiler (mínimo {formatRentalMonths(getRentalMinMonths(bHotel))}, definido por el propietario).
                             </p>
                           </div>
 
@@ -1569,25 +1580,25 @@ export default function ClientView({
                           <div className="border-b border-neutral-100 pb-2.5">
                             <h4 className="font-bold text-neutral-800 text-sm flex items-center gap-1.5">
                               <CalendarCheck className="w-4 h-4 text-teal-600" />
-                              <span>Estancia Seleccionada</span>
+                              <span>Tus fechas</span>
                             </h4>
                             <p className="text-micro text-neutral-400 mt-0.5">
-                              Toca el calendario: 1° fecha de llegada, 2° fecha de salida.
+                              Toca en el calendario el día de llegada y luego el de salida.
                             </p>
                           </div>
 
                           <div className="grid grid-cols-2 gap-2.5">
                             <div className={`p-3 rounded-xl border transition-all ${checkInDate ? 'bg-teal-50/50 border-teal-200' : 'bg-neutral-50 border-neutral-200'}`}>
-                              <span className="text-micro font-bold text-neutral-400 block uppercase tracking-wider">Llegada (Check-in)</span>
+                              <span className="text-micro font-bold text-neutral-400 block uppercase tracking-wider">Llegada</span>
                               <strong className={`font-mono text-xs block mt-1 ${checkInDate ? 'text-teal-800' : 'text-neutral-400 italic'}`}>
-                                {checkInDate || 'Pendiente'}
+                                {fechaCorta(checkInDate) || 'Por elegir'}
                               </strong>
                             </div>
 
                             <div className={`p-3 rounded-xl border transition-all ${checkOutDate ? 'bg-teal-50/50 border-teal-200' : 'bg-neutral-50 border-neutral-200'}`}>
-                              <span className="text-micro font-bold text-neutral-400 block uppercase tracking-wider">Salida (Check-out)</span>
+                              <span className="text-micro font-bold text-neutral-400 block uppercase tracking-wider">Salida</span>
                               <strong className={`font-mono text-xs block mt-1 ${checkOutDate ? 'text-teal-800' : 'text-neutral-400 italic'}`}>
-                                {checkOutDate || 'Pendiente'}
+                                {fechaCorta(checkOutDate) || 'Por elegir'}
                               </strong>
                             </div>
                           </div>
@@ -1842,7 +1853,7 @@ export default function ClientView({
 
                   {bookingSuccess ? (
                     <div className="bg-success-50 border border-success-300 text-success-800 p-4 rounded-xl flex items-center gap-3 animate-pulse">
-                      <Check className="w-5 h-5 text-success-600 shrink-0" />
+                      <Check className="w-5 h-5 text-success-700 shrink-0" />
                       <div>
                         <h5 className="font-semibold text-sm">Reserva registrada</h5>
                         <p className="text-xs text-success-700 mt-0.5">Te llevamos a "Mis reservas".</p>
@@ -2054,7 +2065,7 @@ export default function ClientView({
               <div className="bg-white border border-neutral-200 rounded-2xl p-4 shadow-sm space-y-3">
                 <h4 className="font-bold text-brand-navy1 text-sm">Sobre este lugar</h4>
                 {activeHotel?.descripcion && (
-                  <p className="text-sm text-neutral-700 leading-relaxed">{activeHotel.descripcion}</p>
+                  <p className="texto-lectura text-sm text-neutral-700 leading-relaxed">{activeHotel.descripcion}</p>
                 )}
                 {activeHotel && activeHotel.servicios.length > 0 && (
                   <div>
@@ -2188,17 +2199,17 @@ export default function ClientView({
                   </div>
 
                   {/* Filtros de habitaciones: mismo formato que los del catálogo */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
                     <OptionPicker
-                      label="Ordenar por precio"
+                      label="Ordenar"
                       icon={ArrowUpDown}
                       value={roomSortOrder}
                       emptyValue=""
-                      placeholder="Por número de habitación"
+                      placeholder="Por número"
                       options={[
                         { value: '', label: 'Por número de habitación' },
-                        { value: 'asc', label: 'De menor a mayor precio' },
-                        { value: 'desc', label: 'De mayor a menor precio' }
+                        { value: 'asc', label: 'Menor precio' },
+                        { value: 'desc', label: 'Mayor precio' }
                       ]}
                       onChange={(v) => setRoomSortOrder(v as 'asc' | 'desc' | '')}
                     />
@@ -2208,7 +2219,7 @@ export default function ClientView({
                       icon={UsersIcon}
                       value={roomCapacity}
                       emptyValue=""
-                      placeholder="Seleccionar número de personas"
+                      placeholder="Cualquiera"
                       options={[
                         { value: '', label: 'Cualquier número de personas' },
                         { value: '1-2', label: '1 a 2 personas' },
@@ -2220,10 +2231,11 @@ export default function ClientView({
 
                     <OptionPicker
                       label="Tipo de habitación"
+                      className="max-sm:col-span-2"
                       icon={Tag}
                       value={roomTypeFilter}
                       emptyValue=""
-                      placeholder="Seleccionar tipo de habitación"
+                      placeholder="Todos los tipos"
                       options={[
                         { value: '', label: 'Todos los tipos' },
                         ...Array.from(new Set(rooms.filter(r => r.hotelId === selectedHotelId).map(r => r.tipo))).map(type => ({ value: type, label: type }))
@@ -2233,7 +2245,7 @@ export default function ClientView({
 
                     {/* Precio máximo: mismo tamaño y textos que los selectores */}
                     <form
-                      className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 shadow-sm focus-within:border-brand-cyan"
+                      className="max-sm:col-span-2 flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 shadow-sm focus-within:border-brand-cyan"
                       onSubmit={(e) => {
                         e.preventDefault();
                         const val = parseInt(roomMaxPriceInput);
@@ -2456,10 +2468,10 @@ export default function ClientView({
         <div className="space-y-6">
           {activeUser.id === 'guest' ? (
             <div className="bg-white border border-neutral-200 rounded-2xl p-10 text-center flex flex-col items-center justify-center max-w-lg mx-auto shadow-sm">
-              <Lock className="w-12 h-12 text-teal-600 mb-3 animate-pulse" />
-              <h4 className="font-semibold text-neutral-800 text-base">Acceso para Miembros de Roomia</h4>
+              <Lock className="w-12 h-12 text-teal-600 mb-3" />
+              <h4 className="font-semibold text-neutral-800 text-base">Inicia sesión para ver tus reservas</h4>
               <p className="text-xs text-neutral-500 leading-normal max-w-xs mt-1.5">
-                Inicia sesión o regístrate para consultar tus reservas, descargar pre-facturas y subir comprobantes de pago.
+                Con tu cuenta puedes consultar tus reservas, pagar y descargar tus comprobantes.
               </p>
               <Button
                 onClick={onTriggerLogin}
@@ -2470,8 +2482,8 @@ export default function ClientView({
             </div>
           ) : (
             <>
-              {(isLoading || !myReservations.length) && reservationIntro}
-              {isLoading ? (
+              {(isLoading || isLoadingBookings || !myReservations.length) && reservationIntro}
+              {isLoading || isLoadingBookings ? (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2.5 p-3.5 bg-gradient-to-r from-teal-50/90 via-info-50/70 to-teal-50/90 border border-teal-200/80 rounded-2xl text-xs text-teal-800 shadow-sm">
                     <Loader2 className="w-4 h-4 text-teal-600 animate-spin shrink-0" />
@@ -2493,9 +2505,9 @@ export default function ClientView({
               ) : myReservations.length === 0 ? (
             <div className="bg-white border border-neutral-200 rounded-2xl p-10 text-center flex flex-col items-center justify-center max-w-lg mx-auto">
               <CalendarCheck className="w-12 h-12 text-neutral-300 mb-3" />
-              <h4 className="font-semibold text-neutral-700 text-base">Sin reservaciones registradas</h4>
+              <h4 className="font-semibold text-neutral-700 text-base">Aún no tienes reservas</h4>
               <p className="text-xs text-neutral-500 leading-normal max-w-xs mt-1.5">
-                Actualmente no cuenta con estadías o contratos de alquiler registrados en el sistema. ¡Explore nuestras opciones para realizar su primera reserva!
+                Explora los alojamientos y haz tu primera reserva.
               </p>
               <Button
                 onClick={() => setActiveTab('explore')}
@@ -2518,21 +2530,17 @@ export default function ClientView({
                         <span className="font-mono text-xs font-bold break-all text-neutral-800 uppercase bg-white px-2 py-0.5 rounded-lg border border-neutral-200">
                           {res.reservationType==='alquiler_mensual'?'Arriendo':'Reserva'} {res.id}
                         </span>
-                        <span className="mt-1 block whitespace-nowrap text-micro font-medium text-neutral-500 sm:ml-2 sm:inline">Registrado: {res.fechaRegistro}</span>
+                        <span className="mt-1 block whitespace-nowrap text-micro font-medium text-neutral-500 sm:ml-2 sm:inline">Registrada: {fechaCorta(res.fechaRegistro)}</span>
                       </div>
                       
-                      <span className={`px-2.5 py-0.5 rounded-full text-micro font-semibold uppercase ${
+                      <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-micro font-semibold ${
                         res.estado === 'confirmada' ? 'bg-success-50 text-success-700 border border-success-100' :
-                        res.estado === 'pendiente' ? 'bg-warning-50 text-warning-600 border border-warning-100' :
+                        res.estado === 'pendiente' ? 'bg-warning-50 text-warning-700 border border-warning-100' :
                         res.estado === 'ocupada' ? 'bg-info-50 text-info-700 border border-info-100' :
                         res.estado === 'finalizada' ? 'bg-neutral-100 text-neutral-600 border border-neutral-200' :
                         'bg-danger-50 text-danger-700 border border-danger-100'
                       }`}>
-                        {res.estado === 'pendiente' ? 'Reservación pendiente de pago' :
-                         res.estado === 'confirmada' ? 'Reservada' :
-                         res.estado === 'ocupada' ? 'Ocupada' :
-                         res.estado === 'finalizada' ? 'Finalizada' :
-                         res.estado === 'cancelada' ? 'Cancelada' : res.estado}
+                        {ESTADO_RESERVA[res.estado]}
                       </span>
                     </div>
 
@@ -2553,7 +2561,7 @@ export default function ClientView({
                         
                         <div className="flex items-center gap-1.5 text-micro text-neutral-500 pt-1">
                           <Calendar className="w-3.5 h-3.5 text-neutral-400" />
-                          <span>Del {res.fechaEntrada} al {res.fechaSalida}</span>
+                          <span>{periodoCorto(res.fechaEntrada, res.fechaSalida)}</span>
                         </div>
 
                         {hotel?.horarios?.checkIn && hotel.horarios.checkOut && <p className="text-xs text-neutral-500">Entrada {hotel.horarios.checkIn} · Salida {hotel.horarios.checkOut}</p>}
@@ -2601,7 +2609,7 @@ export default function ClientView({
                           variant="secondary" size="sm"
                         >
                           <FileText className="w-3.5 h-3.5 text-teal-600" />
-                          <span>Pre-Factura / QR</span>
+                          <span>Prefactura y QR</span>
                         </Button>
 
                         {(res.estado === 'pendiente' || (['confirmada','ocupada'].includes(res.estado) && !('paymentMismatch' in res) && (res.montoPendiente ?? 0) > 0)) && (
@@ -2637,7 +2645,7 @@ export default function ClientView({
                                 }}
                                 variant="danger" size="sm"
                               >
-                                Sí, Cancelar
+                                Sí, cancelar
                               </Button>
                             </div>
                           ) : (
@@ -2646,7 +2654,7 @@ export default function ClientView({
                               className="flex items-center gap-1 px-2.5 py-1.5 hover:bg-danger-50 text-danger-600 rounded-lg cursor-pointer transition-colors text-micro font-medium"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">Cancelar</span>
+                              <span>Cancelar reserva</span>
                             </button>
                           )
                         )}
@@ -2667,7 +2675,7 @@ export default function ClientView({
                                 }}
                                 variant="primary" size="sm"
                               >
-                                Sí, Eliminar
+                                Sí, eliminar
                               </Button>
                             </div>
                           ) : (
@@ -2676,7 +2684,7 @@ export default function ClientView({
                               className="flex items-center gap-1 px-2.5 py-1.5 hover:bg-danger-50 hover:text-danger-700 text-neutral-500 rounded-lg cursor-pointer transition-colors text-micro font-medium"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                              <span>Eliminar del Historial</span>
+                              <span>Quitar del historial</span>
                             </button>
                           )
                         )}
@@ -2888,7 +2896,7 @@ export default function ClientView({
                 {hotels.find(h => h.id === selectedResForReview.hotelId)?.nombre || 'Hotel Premium'}
               </p>
               <p className="text-micro text-neutral-400">
-                Estadía del {selectedResForReview.fechaEntrada} al {selectedResForReview.fechaSalida}
+                Estadía del {fechaCorta(selectedResForReview.fechaEntrada)} al {fechaCorta(selectedResForReview.fechaSalida)}
               </p>
             </div>
 
