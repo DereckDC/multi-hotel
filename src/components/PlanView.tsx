@@ -11,6 +11,7 @@ import {
   type Billing, type EffectiveStatus
 } from '../utils/plans';
 import { supabase } from "../supabase";
+import { trialRunning } from '../utils/trial';
 import { planPaymentReady, fetchMySubscription, fetchPlanPayments, sriModuloVigente, startPlanPayment, type PlanPayment, type Subscription } from '../utils/subscriptions';
 import { buildTableReport } from '../utils/reportPdf';
 import { savePdfNative } from '../utils/nativeFiles';
@@ -265,7 +266,7 @@ export default function PlanView({ activeUser, hotels, rooms }: { activeUser: Us
       {status !== 'cancelada' && (
         <Card
           title={status === 'sin_plan' ? 'Elige tu plan' : 'Pagar o cambiar de plan'}
-          description={`El monto se calcula con tus ${units} ${units === 1 ? 'unidad registrada' : 'unidades registradas'}. Pagar suma un período a la fecha que ya tienes pagada.`}
+          description={`El monto se calcula con tus ${units} ${units === 1 ? 'unidad registrada' : 'unidades registradas'}. ${sub && trialRunning(sub) ? `Si pagas ahora, tu plan empieza al terminar el periodo inicial (${longDate(sub.trialEndsAt)}): no pierdes días.` : 'Pagar suma un período a la fecha que ya tienes pagada.'}`}
         >
           <div className="inline-flex rounded-xl border border-neutral-200 bg-neutral-50 p-1" role="group" aria-label="Forma de pago">
             {(['mensual', 'anual'] as Billing[]).map(b => (

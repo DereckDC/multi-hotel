@@ -890,7 +890,8 @@ begin
   if pay.kind = 'puesta_en_marcha' then
     update public.subscriptions set setup_paid = true where id = sub.id;
   else
-    v_base := greatest(now(), coalesce(sub.current_period_end, now()));
+    -- Si está en prueba, el período pagado empieza cuando termina: no pierde días
+    v_base := greatest(now(), sub.current_period_end, case when sub.status = 'prueba' then sub.trial_ends_at end);
     v_fin := v_base + case when v_billing = 'anual' then interval '1 year' else interval '1 month' end;
     update public.subscriptions set
       plan_id = v_plan,

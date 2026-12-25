@@ -495,7 +495,7 @@ function ManageModal({ row, payments, onClose, onSaved }: {
 
           <p className="rounded-xl border border-info-200 bg-info-50 p-3 text-sm text-info-900">
             {payKind === 'plan'
-              ? `El plan se extiende un período (${billing === 'anual' ? 'un año' : 'un mes'}) desde la fecha pagada o desde hoy si ya venció.`
+              ? `El plan se extiende un período (${billing === 'anual' ? 'un año' : 'un mes'}) ${sub && trialRunning(sub) ? `desde que termina la prueba (${longDate(sub.trialEndsAt)})` : 'desde la fecha pagada o desde hoy si ya venció'}.`
               : 'Marca la puesta en marcha como pagada.'}
           </p>
 
