@@ -4,7 +4,7 @@
  * suspender o reactivar y registrar pagos hechos por transferencia o en efectivo.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Download, Loader2, Search, X } from 'lucide-react';
+import { CalendarPlus, Download, Loader2, Search, X } from 'lucide-react';
 import type { Hotel, Room, User } from '../types';
 import { ownedHotelIds } from '../utils/properties';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../utils/subscriptions';
 import { notify } from '../utils/notify';
 import { cx } from '../utils/cx';
+import { MAX_TRIAL_DAYS, TRIAL_PRESETS, canGiveTrial, extendTrial, fromDateInput, toDateInput, trialRunning, validTrialDays } from '../utils/trial';
 import { friendlyError } from '../utils/errors';
 import { Badge, Button, Card, Field, Input, Modal, SectionHeader, SelectPicker, Textarea } from './ui';
 import { METHOD_LABEL, PAYMENT_STATUS, STATUS_TONE, downloadPaymentsPdf, longDate, paymentConcept, propertiesOf, unitsOf } from './PlanView';
@@ -32,9 +33,6 @@ interface Row {
   left: number | null;
   lastPayment: PlanPayment | undefined;
 }
-
-const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
-const fromDateInput = (value: string) => (value ? new Date(`${value}T23:59:59`).toISOString() : null);
 
 export default function SubscriptionsView({ users, hotels, rooms }: { users: User[]; hotels: Hotel[]; rooms: Room[] }) {
   const [subs, setSubs] = useState<Subscription[]>([]);
@@ -269,6 +267,32 @@ function ManageModal({ row, payments, onClose, onSaved }: {
     }
   };
 
+  // Días de prueba: se suman a la prueba vigente o cuentan desde hoy
+  const [giveDays, setGiveDays] = useState('15');
+  const [giving, setGiving] = useState(false);
+  const giveValid = validTrialDays(Number(giveDays));
+  const giveUntil = sub && giveValid ? extendTrial(sub, Number(giveDays)) : null;
+
+  const giveTrial = async () => {
+    if (!sub || !giveUntil) return;
+    setGiving(true);
+    try {
+      await updateSubscription(sub.id, {
+        status: 'prueba',
+        trialEndsAt: giveUntil,
+        // La fecha pagada ya venció: si se conserva, manda sobre la de la prueba
+        currentPeriodEnd: null,
+        ...(sriModuloVigente(sub) ? { sriHasta: giveUntil } : {})
+      });
+      notify.success(`Prueba hasta el ${longDate(giveUntil)}.`);
+      await onSaved();
+    } catch (err) {
+      notify.error(friendlyError(err, 'guardar'));
+    } finally {
+      setGiving(false);
+    }
+  };
+
   const registerPayment = async (event: FormEvent) => {
     event.preventDefault();
     const amount = Number(payAmount);
@@ -345,6 +369,41 @@ function ManageModal({ row, payments, onClose, onSaved }: {
       {/* Asignar o editar la suscripción */}
       {tab === 'suscripcion' && (
         <form onSubmit={save} className="space-y-4 p-6">
+          {sub && canGiveTrial(sub) && (
+            <section className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4" aria-labelledby="give-trial-title">
+              <div>
+                <h5 id="give-trial-title" className="flex items-center gap-2 text-sm font-semibold text-brand-navy1">
+                  <CalendarPlus className="h-4 w-4 shrink-0" /> Dar días de prueba
+                </h5>
+                <p className="mt-1 text-xs text-neutral-600">
+                  {trialRunning(sub) ? `En prueba hasta el ${longDate(sub.trialEndsAt)}. Los días se suman.` : 'No tiene una prueba vigente. Los días cuentan desde hoy.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {TRIAL_PRESETS.map(days => (
+                  <button
+                    key={days}
+                    type="button"
+                    aria-pressed={giveDays === String(days)}
+                    onClick={() => setGiveDays(String(days))}
+                    className={cx(
+                      'cursor-pointer rounded-lg border px-2 py-2.5 text-center text-sm font-semibold transition-colors',
+                      giveDays === String(days) ? 'border-brand-navy1 bg-brand-navy1 text-white' : 'border-neutral-300 bg-white text-brand-navy1 hover:border-brand-navy1'
+                    )}
+                  >
+                    {days} días
+                  </button>
+                ))}
+              </div>
+              <Field label="Otra cantidad de días" htmlFor="give-trial-days" error={giveDays !== '' && !giveValid ? `Escribe un número de 1 a ${MAX_TRIAL_DAYS}.` : null}>
+                <Input id="give-trial-days" type="number" inputMode="numeric" min={1} max={MAX_TRIAL_DAYS} value={giveDays} onChange={e => setGiveDays(e.target.value)} />
+              </Field>
+              {giveUntil && <p className="text-sm text-brand-navy1" aria-live="polite">La prueba terminará el <strong>{longDate(giveUntil)}</strong>.</p>}
+              <Button type="button" variant="primary" size="md" fullWidth loading={giving} disabled={!giveValid} onClick={giveTrial}>
+                {giveValid ? `Dar ${Number(giveDays)} ${Number(giveDays) === 1 ? 'día' : 'días'} de prueba` : 'Dar días de prueba'}
+              </Button>
+            </section>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Plan">
               <SelectPicker label="Plan" value={planId} onChange={e => setPlanId(e.target.value)}>
@@ -359,7 +418,7 @@ function ManageModal({ row, payments, onClose, onSaved }: {
             </Field>
             {!sub ? (
               <Field label="Días de prueba" hint={`La prueba termina el ${longDate(trialUntil)}.`}>
-                <Input type="number" min={0} max={90} required value={trialDays} onChange={e => setTrialDays(e.target.value)} />
+                <Input type="number" min={0} max={MAX_TRIAL_DAYS} required value={trialDays} onChange={e => setTrialDays(e.target.value)} />
               </Field>
             ) : (
               <>
