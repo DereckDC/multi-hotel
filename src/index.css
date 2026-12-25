@@ -166,13 +166,12 @@ body {
    encabezados (pintado del color oscuro): si lo reservara #root, quedaba una franja clara bajo la
    barra de estado y, al desplazar la página, el encabezado se metía debajo de la hora y los íconos. */
 :root {
-  --alto-barra: 0px;
   --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }
 
 #root {
-  padding-bottom: calc(var(--safe-bottom) + var(--alto-barra));
+  padding-bottom: var(--safe-bottom);
 }
 
 /* El botón del chat no tapa las ventanas abiertas ni, en el teléfono, los botones para reservar */
@@ -181,16 +180,9 @@ body:has([role='dialog'][aria-modal='true']) #chat-flotante { display: none; }
   body:has([data-reservando]) #chat-flotante { display: none; }
 }
 
-/* Barra inferior del teléfono: el contenido, los avisos y el chat le dejan su lugar */
+/* El chat no tapa el menú abierto */
 @media (max-width: 767px) {
-  :root:has(#barra-inferior) { --alto-barra: 3.75rem; }
-  /* El chat no tapa el menú abierto */
   body:has(#mobile-dropdown-menu) #chat-flotante { display: none; }
-}
-/* Teléfono acostado o con el teclado abierto: la barra devuelve su espacio */
-@media (max-width: 767px) and (max-height: 430px) {
-  :root:has(#barra-inferior) { --alto-barra: 0px; }
-  #barra-inferior { display: none; }
 }
 
 /* Encabezados fijos: reservan la barra de estado con su mismo fondo oscuro */

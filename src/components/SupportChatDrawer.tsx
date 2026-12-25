@@ -423,7 +423,7 @@ export default function SupportChatDrawer({
   const selectedClientObj = hotelClients.find(c => c.id === selectedCustomerId);
 
   return (
-    <div id="chat-flotante" className="fixed bottom-[calc(1rem+var(--alto-barra)+var(--safe-bottom))] right-4 z-50 md:bottom-6 md:right-6 print:hidden">
+    <div id="chat-flotante" className="fixed bottom-[calc(1rem+var(--safe-bottom))] right-4 z-50 md:bottom-6 md:right-6 print:hidden">
       {/* 1. FLOATING ACTION LAUNCH BUBBLE */}
       <button
         id="support-chat-bubble-launcher"
@@ -462,7 +462,7 @@ export default function SupportChatDrawer({
             onAnimationComplete={() => {
               forceScrollToBottom('auto');
             }}
-            className="fixed sm:absolute bottom-[calc(4.75rem+var(--alto-barra)+var(--safe-bottom))] sm:bottom-16 right-3 left-3 sm:left-auto sm:right-0 w-auto sm:w-[410px] max-w-[calc(100vw-24px)] h-[68dvh] sm:h-[78vh] max-h-[560px] bg-brand-navy2 border border-brand-navy1/80 rounded-2xl shadow-xl flex flex-col overflow-hidden text-neutral-100 z-50"
+            className="fixed sm:absolute bottom-[calc(4.75rem+var(--safe-bottom))] sm:bottom-16 right-3 left-3 sm:left-auto sm:right-0 w-auto sm:w-[410px] max-w-[calc(100vw-24px)] h-[68dvh] sm:h-[78vh] max-h-[560px] bg-brand-navy2 border border-brand-navy1/80 rounded-2xl shadow-xl flex flex-col overflow-hidden text-neutral-100 z-50"
           >
             {/* Dark Aesthetic Header */}
             <div className="bg-gradient-to-r from-brand-navy1 to-brand-navy2 p-3.5 border-b border-brand-navy1 flex items-center justify-between">
