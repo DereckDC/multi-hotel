@@ -1393,7 +1393,7 @@ export default function App() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowProfilePass(!showProfilePass)}
+                  onClick={() => setShowProfilePass(!showProfilePass)} aria-label={showProfilePass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   className="absolute right-3 top-3 p-0.5 text-neutral-400 hover:text-neutral-600 cursor-pointer"
                 >
                   {showProfilePass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1481,7 +1481,7 @@ export default function App() {
                   />
                   <button
                     type="button"
-                    onClick={() => setShowForcedPass(!showForcedPass)}
+                    onClick={() => setShowForcedPass(!showForcedPass)} aria-label={showForcedPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     className="absolute right-3 top-3 p-0.5 text-neutral-400 hover:text-neutral-600 cursor-pointer"
                   >
                     {showForcedPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1502,7 +1502,7 @@ export default function App() {
                   />
                   <button
                     type="button"
-                    onClick={() => setShowForcedConfirmPass(!showForcedConfirmPass)}
+                    onClick={() => setShowForcedConfirmPass(!showForcedConfirmPass)} aria-label={showForcedConfirmPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     className="absolute right-3 top-3 p-0.5 text-neutral-400 hover:text-neutral-600 cursor-pointer"
                   >
                     {showForcedConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

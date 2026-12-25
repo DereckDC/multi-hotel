@@ -64,6 +64,11 @@ test('las listas de opciones usan el selector de la plataforma, no <select> del 
   assert.deepEqual(find(/<select\b/, p => /[\\/]ui[\\/]/.test(p)), []);
 });
 
+test('las contraseñas tienen botón para mostrarlas', () => {
+  // <Input type="password"> ya lo incluye; un <input> suelto se quedaría sin él
+  assert.deepEqual(SCREENS.filter(p => !/[\\/]ui[\\/]/.test(p) && /<input\b(?:(?!\/>)[\s\S])*?type="password"/.test(read(p))), []);
+});
+
 test('los componentes comunes existen', () => {
   for (const name of ['Button', 'Modal', 'Badge', 'Field', 'Toast', 'OptionPicker', 'SelectPicker']) {
     assert.ok(read(`src/components/ui/${name}.tsx`).length > 200, name);

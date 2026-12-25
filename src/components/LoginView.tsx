@@ -570,7 +570,7 @@ export default function LoginView({
                           <KeyRound className="absolute left-3.5 top-3.5 w-4.5 h-4.5 text-[#A8B2BD]" />
                           <button
                             type="button"
-                            onClick={() => setShowPassword(!showPassword)}
+                            onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                             className="absolute right-3.5 top-3.5 p-0.5 text-neutral-500 hover:text-neutral-700 cursor-pointer"
                           >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -807,7 +807,7 @@ export default function LoginView({
                           <KeyRound className="absolute left-3 top-3 w-4 h-4 text-neutral-400" />
                           <Button
                             type="button"
-                            onClick={() => setShowRegisterPassword(!showRegisterPassword)}
+                            onClick={() => setShowRegisterPassword(!showRegisterPassword)} aria-label={showRegisterPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                             variant="icon" className="absolute right-3 top-2.5"
                           >
                             {showRegisterPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

@@ -1,4 +1,5 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { cx } from '../../utils/cx';
 
 const CONTROL =
@@ -7,8 +8,28 @@ const CONTROL =
 
 const border = (invalid?: boolean) => (invalid ? 'border-danger-600' : 'border-neutral-200');
 
+/** Botón para mostrar u ocultar una contraseña */
+export function PasswordToggle({ visible, onToggle, className }: { visible: boolean; onToggle: () => void; className?: string }) {
+  const label = visible ? 'Ocultar contraseña' : 'Mostrar contraseña';
+  return (
+    <button type="button" onClick={onToggle} aria-label={label} title={label} className={cx('flex cursor-pointer items-center text-neutral-500 hover:text-brand-navy1', className)}>
+      {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+    </button>
+  );
+}
+
+/** Con type="password" incluye el botón para mostrarla u ocultarla */
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   function Input({ invalid, className, ...rest }, ref) {
+    const [visible, setVisible] = useState(false);
+    if (rest.type === 'password') {
+      return (
+        <span className="relative block">
+          <input ref={ref} className={cx(CONTROL, border(invalid), className, 'pr-12')} {...rest} type={visible ? 'text' : 'password'} />
+          <PasswordToggle visible={visible} onToggle={() => setVisible(!visible)} className="absolute inset-y-0 right-0 px-3.5" />
+        </span>
+      );
+    }
     return <input ref={ref} className={cx(CONTROL, border(invalid), className)} {...rest} />;
   }
 );

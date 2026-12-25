@@ -35,6 +35,7 @@ import {
   Check,
 } from "lucide-react";
 import type { Hotel } from "../types";
+import { Input } from "./ui";
 import "./guide.css";
 
 type Item = {
@@ -688,9 +689,11 @@ export function GuideEditor({
           {field("ssid", "Nombre de la red Wi-Fi")}
           <label>
             Contraseña Wi-Fi
-            <input
+            <Input
               autoComplete="new-password"
               type="password"
+              aria-label="Contraseña Wi-Fi"
+              style={{ paddingRight: 46, marginTop: 0 }}
               maxLength={128}
               value={wifi}
               onChange={(e) => W(e.target.value)}
